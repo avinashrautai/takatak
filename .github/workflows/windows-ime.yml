@@ -28,3 +28,31 @@ jobs:
             dist/Taktak-0.2.0-Development-Setup-x64.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
+  publish:
+    name: Publish installer to GitHub Releases
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Taktak-Windows-x64-Setup
+          path: release
+      - name: Verify installer checksum and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c SHA256SUMS.txt
+          tag="v0.2.0-dev.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" \
+            Taktak-0.2.0-Development-Setup-x64.exe SHA256SUMS.txt \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Taktak 0.2.0 - Windows x64 development build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --notes "Unsigned development installer for Windows 10/11 x64, including x86 and x64 native TSF DLLs. Windows CI passed. Manual installation, profile registration and in-app typing tests remain required. Do not bypass Windows security controls. SHA256SUMS.txt contains the installer checksum."

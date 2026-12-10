@@ -2,6 +2,11 @@
 
 Development version 0.2.0. Native C++17 TSF text service for Windows 10/11 x64, with x86 and x64 DLLs, Unicode composition, provisional Remington/Godrej keymap, Marathi digits by default, Western digit option, Caps Lock English/symbol mode, offline operation. No hooks, network, typed-text logging, account or resident background process.
 
+## Download
+[Windows installer (GitHub Releases)](https://github.com/avinashrautai/takatak/releases) — select a development prerelease and download Taktak-0.2.0-Development-Setup-x64.exe. Each successful main-branch build publishes a versioned prerelease with the EXE and SHA256SUMS.txt. Development releases are unsigned; manual Windows testing is still required.
+
+[Windows build history](https://github.com/avinashrautai/takatak/actions/workflows/windows-ime.yml) — CI ZIP artifacts are temporary; use Releases for persistent downloads.
+
 ## Build
 Run build-windows.ps1 on Windows with Visual Studio 2022 C++ tools, Windows SDK, CMake, and Inno Setup 6.3+. GitHub Actions builds both architectures, runs core and COM smoke tests, and packages an unsigned development setup into the workflow artifact. The installer must pass CI and manual Windows tests before it is called production-ready.
 
