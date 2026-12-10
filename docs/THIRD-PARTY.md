@@ -1,0 +1,9 @@
+# Reference and license notices
+
+Functional layout data in src/layout.hpp is adapted from m17n-db REL-1-8-13, MIM/mr-krutidev.mim. Copyright (c) 2006-2007 Red Hat, Inc. All Rights Reserved. Marathi input method author: Aniruddha Purushottamrao Mohod. GNU LGPL version 2.1 or later. The adapted layout retains that designation and attribution. The upstream license text is included in LGPL-2.1.txt. The adapted source is in this public development repository.
+
+The original composition and Windows adapter code was implemented separately rather than porting m17n's engine. No m17n runtime is bundled. Original code has no project-wide license selected. Review LGPL obligations before distributing compiled binaries publicly.
+
+Reference: https://github.com/mike-fabian/m17n-db/blob/REL-1-8-13/MIM/mr-krutidev.mim
+Windows APIs: https://learn.microsoft.com/en-us/windows/win32/tsf/text-services-framework
+Inno Setup is a build-time tool, not bundled source. Profile icon is a provisional original geometric placeholder.

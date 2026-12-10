@@ -1,13 +1,6 @@
 name: Taktak Windows IME
 on:
   push:
-    paths:
-      - 'CMakeLists.txt'
-      - 'src/**'
-      - 'windows/**'
-      - 'tests/**'
-      - 'installer/**'
-      - 'build-windows.ps1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,13 +18,13 @@ jobs:
             choco install innosetup --version=6.4.3 --no-progress -y
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' }
           }
-      - name: Build, test and package unsigned installer
+      - name: Compile x64 and x86, test and package unsigned installer
         shell: powershell
         run: .\build-windows.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: Taktak-Windows-x64-Setup
           path: |
-            dist/*.exe
+            dist/Taktak-0.2.0-Development-Setup-x64.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
