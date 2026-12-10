@@ -70,9 +70,12 @@ HRESULT selection(ITfContext* ctx,TfEditCookie ec,ComPtr<ITfRange>& range) noexc
     if(s.range)range.Attach(s.range);
     if(FAILED(hr))return hr;return n==1&&range?S_OK:E_FAIL;
 }
+// Windows SDK declares this input-scope property GUID but uuid.lib does not
+// supply its definition on the CI toolchain. Use its stable ABI value locally.
+constexpr GUID kInputScopeProperty={0x1713dd5a,0x68e7,0x4a5b,{0x9a,0xf6,0x59,0x2a,0x59,0x5c,0x77,0x8d}};
 bool sensitive(ITfContext* ctx,TfEditCookie ec,ITfRange* sel) noexcept {
     ComPtr<ITfReadOnlyProperty> p;
-    if(FAILED(ctx->GetAppProperty(GUID_PROP_INPUTSCOPE,p.GetAddressOf())))return false;
+    if(FAILED(ctx->GetAppProperty(kInputScopeProperty,p.GetAddressOf())))return false;
     VARIANT v;VariantInit(&v);bool blocked=false;
     if(SUCCEEDED(p->GetValue(ec,sel,&v))&&v.vt==VT_UNKNOWN&&v.punkVal){
         ComPtr<ITfInputScope> scope;
