@@ -23,6 +23,16 @@ int wmain(int argc,wchar_t** argv){
             std::wcout<<L"GetProfile HRESULT 0x"<<std::hex<<static_cast<unsigned long>(hr)
                       <<L" type="<<profile.dwProfileType<<L" lang="<<profile.langid
                       <<L" clsid="<<clsid<<L" profile="<<guid<<std::dec<<L'\n';
+            if(FAILED(hr)){
+                const HKL layout=GetKeyboardLayout(0);TF_INPUTPROCESSORPROFILE control{};
+                const auto control_hr=profiles->GetProfile(TF_PROFILETYPE_KEYBOARDLAYOUT,static_cast<LANGID>(reinterpret_cast<ULONG_PTR>(layout)),CLSID_NULL,GUID_NULL,layout,&control);
+                ComPtr<ITfInputProcessorProfiles> legacy;BSTR description=nullptr;
+                HRESULT legacy_hr=profiles.As(&legacy);
+                if(SUCCEEDED(legacy_hr))legacy_hr=legacy->GetLanguageProfileDescription(kClsid,kLanguage,kProfile,&description);
+                std::wcout<<L"Control keyboard GetProfile HRESULT 0x"<<std::hex<<static_cast<unsigned long>(control_hr)
+                          <<L"; legacy profile description HRESULT 0x"<<static_cast<unsigned long>(legacy_hr)<<std::dec<<L'\n';
+                SysFreeString(description);
+            }
             if(installed){
                 if(FAILED(hr)||profile.clsid!=kClsid||profile.guidProfile!=kProfile||profile.langid!=kLanguage)result=5;
             }else if(SUCCEEDED(hr))result=6;

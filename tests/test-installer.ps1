@@ -6,7 +6,7 @@ if (!$AllowMachineChanges -or $env:CI -ne 'true') {
 }
 $appKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{36C48572-8DA5-44D2-8AEF-AFA29A1C3E88}_is1'
 if (Test-Path "HKLM:\$appKey") { throw 'An existing installation was found; refusing to replace it.' }
-$testRoot = Join-Path $env:RUNNER_TEMP 'Taktak-install-smoke'
+$testRoot = Join-Path $env:ProgramFiles 'Taktak-CI-Validation'
 $setup = (Resolve-Path 'dist\Taktak-0.2.1-Test-Setup-x64.exe').Path
 $uninstall = Join-Path $testRoot 'unins000.exe'
 $clsid = '{8A7D47A5-E313-45D4-A3C8-6F1A59B6C720}'
@@ -58,6 +58,10 @@ try {
         Run-Checked $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$testRoot`"", "/LOG=`"$PWD\dist\install-$attempt.log`"")
         Check-ComRegistry $true
         Write-Host "Installed attempt $attempt; verifying current-user profile and both application architectures."
+        if ($attempt -eq 1) {
+            Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid" -ErrorAction SilentlyContinue | Format-List
+            Get-ChildItem "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath | Format-List }
+        }
         $settings = Join-Path $testRoot 'TaktakSettings.exe'
         Run-Checked $settings @('/enable-profile')
         Run-Checked $settings @('/check-profile')
