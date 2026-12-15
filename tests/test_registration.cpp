@@ -32,6 +32,12 @@ int wmain(int argc,wchar_t** argv){
                 std::wcout<<L"Control keyboard GetProfile HRESULT 0x"<<std::hex<<static_cast<unsigned long>(control_hr)
                           <<L"; legacy profile description HRESULT 0x"<<static_cast<unsigned long>(legacy_hr)<<std::dec<<L'\n';
                 SysFreeString(description);
+                ComPtr<ITfCategoryMgr> categories;ComPtr<IEnumGUID> items;
+                HRESULT category_hr=CoCreateInstance(CLSID_TF_CategoryMgr,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(categories.GetAddressOf()));
+                if(SUCCEEDED(category_hr))category_hr=categories->EnumCategoriesInItem(kClsid,items.GetAddressOf());
+                bool keyboard=false;GUID category{};ULONG fetched=0;
+                if(SUCCEEDED(category_hr))while(items->Next(1,&category,&fetched)==S_OK&&fetched)if(category==GUID_TFCAT_TIP_KEYBOARD)keyboard=true;
+                std::wcout<<L"Keyboard category: "<<(keyboard?L"present":L"missing")<<L" HRESULT 0x"<<std::hex<<static_cast<unsigned long>(category_hr)<<std::dec<<L'\n';
             }
             if(installed){
                 if(FAILED(hr)||profile.clsid!=kClsid||profile.guidProfile!=kProfile||profile.langid!=kLanguage)result=5;

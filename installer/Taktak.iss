@@ -40,4 +40,4 @@ Name: "{group}\Uninstall Taktak"; Filename: "{uninstallexe}"
 Filename: "{app}\TaktakSettings.exe"; Parameters: "/enable-profile"; Flags: runhidden waituntilterminated runasoriginaluser
 Filename: "{app}\TaktakSettings.exe"; Description: "Open Taktak Settings"; Flags: postinstall nowait skipifsilent runasoriginaluser
 [UninstallRun]
-Filename: "{app}\TaktakSettings.exe"; Parameters: "/disable-profile"; Flags: runhidden waituntilterminated skipifdoesntexist
+Filename: "{app}\TaktakSettings.exe"; Parameters: "/disable-profile"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "DisableCurrentUserProfile"

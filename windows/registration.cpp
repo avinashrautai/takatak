@@ -39,7 +39,10 @@ HRESULT register_service() noexcept {
     try{
         ComInit init;if(!init.ok())return init.result();const auto file=module_path();if(file.empty())return E_FAIL;
         HRESULT hr=add_com(file);if(FAILED(hr)){remove_com();return hr;}
-        ComPtr<ITfInputProcessorProfileMgr> p;hr=profiles(p);
+        ComPtr<ITfInputProcessorProfiles> service;
+        hr=CoCreateInstance(CLSID_TF_InputProcessorProfiles,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(service.GetAddressOf()));
+        if(SUCCEEDED(hr))hr=service->Register(kClsid);
+        ComPtr<ITfInputProcessorProfileMgr> p;if(SUCCEEDED(hr))hr=profiles(p);
         if(SUCCEEDED(hr))hr=p->RegisterProfile(kClsid,kLanguage,kProfile,kName,static_cast<ULONG>(wcslen(kName)),file.c_str(),static_cast<ULONG>(file.size()),0,nullptr,0,TRUE,0);
         if(SUCCEEDED(hr)){ComPtr<ITfCategoryMgr> c;hr=categories(c);if(SUCCEEDED(hr))hr=c->RegisterCategory(kClsid,GUID_TFCAT_TIP_KEYBOARD,kClsid);}
         // Only keyboard category is advertised. Secure mode, immersive, and
