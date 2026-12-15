@@ -16,7 +16,22 @@ void save(HWND hwnd,DWORD d){HKEY key=nullptr;LONG rc=RegCreateKeyExW(HKEY_CURRE
     if(rc==ERROR_SUCCESS){rc=RegSetValueExW(key,L"WesternDigits",0,REG_DWORD,reinterpret_cast<const BYTE*>(&d),sizeof(d));RegCloseKey(key);}
     if(rc!=ERROR_SUCCESS){status(hwnd,L"Could not save the numeral preference.",MB_ICONERROR);CheckRadioButton(hwnd,native_id,western_id,current_digits()?western_id:native_id);return;}
     status(hwnd,L"Saved. Switch to another keyboard and back to Taktak in the target app to reload the setting.");}
-HRESULT enable_profile(){ComPtr<ITfInputProcessorProfiles> profiles;HRESULT hr=CoCreateInstance(CLSID_TF_InputProcessorProfiles,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(profiles.GetAddressOf()));
+HRESULT install_for_user(bool enable){
+    // RegisterProfile is machine registration; InstallLayoutOrTip separately
+    // adds the profile to this user's input list. Do not replace other inputs
+    // or change the default keyboard.
+    HMODULE input=LoadLibraryExW(L"input.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if(!input)return HRESULT_FROM_WIN32(GetLastError());
+    using Install=BOOL(WINAPI*)(LPCWSTR,DWORD);
+    auto install=reinterpret_cast<Install>(GetProcAddress(input,"InstallLayoutOrTip"));
+    wchar_t clsid[40]{},profile[40]{},list[100]{};
+    StringFromGUID2(kClsid,clsid,40);StringFromGUID2(kProfile,profile,40);
+    swprintf_s(list,100,L"0x%04X:%s%s",static_cast<unsigned>(kLanguage),clsid,profile);
+    const bool ok=install&&install(list,enable?0:0x00000001);
+    FreeLibrary(input);return ok?S_OK:E_FAIL;
+}
+HRESULT enable_profile(){HRESULT hr=install_for_user(true);if(FAILED(hr))return hr;
+    ComPtr<ITfInputProcessorProfiles> profiles;hr=CoCreateInstance(CLSID_TF_InputProcessorProfiles,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(profiles.GetAddressOf()));
     if(SUCCEEDED(hr))hr=profiles->EnableLanguageProfile(kClsid,kLanguage,kProfile,TRUE);
     return hr;
 }
@@ -48,8 +63,8 @@ case WM_DESTROY:PostQuitMessage(0);return 0;default:break;}
 return DefWindowProcW(hwnd,message,w,l);}
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR command,int show){HRESULT hr=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);if(FAILED(hr))return 1;
-    if(command&&(_wcsicmp(command,L"/enable-profile")==0||_wcsicmp(command,L"/check-profile")==0)){
-        hr=_wcsicmp(command,L"/enable-profile")==0?enable_profile():check_profile();CoUninitialize();return hr==S_OK?0:1;
+    if(command&&(_wcsicmp(command,L"/enable-profile")==0||_wcsicmp(command,L"/check-profile")==0||_wcsicmp(command,L"/disable-profile")==0)){
+        hr=_wcsicmp(command,L"/enable-profile")==0?enable_profile():_wcsicmp(command,L"/disable-profile")==0?install_for_user(false):check_profile();CoUninitialize();return hr==S_OK?0:1;
     }
     WNDCLASSW cls{};cls.hInstance=instance;cls.lpfnWndProc=proc;cls.lpszClassName=L"TaktakSettingsWindow";cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);if(!RegisterClassW(&cls)){CoUninitialize();return 1;}
     HWND hwnd=CreateWindowExW(0,cls.lpszClassName,L"Marathi Typewriter - Settings",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,490,365,nullptr,nullptr,instance,nullptr);
