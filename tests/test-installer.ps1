@@ -67,10 +67,6 @@ try {
         Run-Checked $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$testRoot`"", "/LOG=`"$PWD\dist\install-$attempt.log`"")
         Check-ComRegistry $true
         Write-Host "Installed attempt $attempt; verifying current-user profile and both application architectures."
-        if ($attempt -eq 1) {
-            Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid" -ErrorAction SilentlyContinue | Format-List
-            Get-ChildItem "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath | Format-List }
-        }
         $settings = Join-Path $testRoot 'TaktakSettings.exe'
         Run-Checked $settings @('/enable-profile')
         Run-Checked $settings @('/check-profile')
@@ -99,6 +95,14 @@ Check-ComRegistry $false
 foreach ($arch in @('x64','Win32')) {
     Run-Checked "$PWD\build\$arch\Release\taktak_registration_tests.exe" @('absent') @(6)
 }
-if (Test-Path $testRoot) { throw 'Installation files survived uninstall.' }
+$cleanupDeadline = [Diagnostics.Stopwatch]::StartNew()
+while ((Test-Path $testRoot) -and $cleanupDeadline.Elapsed.TotalSeconds -lt 10) {
+    Start-Sleep -Milliseconds 250
+}
+if (Test-Path $testRoot) {
+    Get-ChildItem $testRoot -Recurse | Select-Object -ExpandProperty FullName | Write-Host
+    Get-Content 'dist\uninstall.log' -Tail 40 | Write-Host
+    throw 'Installation files survived uninstall.'
+}
 if (Test-Path "HKLM:\$appKey") { throw 'Uninstall entry survived uninstall.' }
 Write-Host 'Install, reinstall, per-user enablement, x86/x64 COM activation and clean uninstall passed.'
