@@ -21,6 +21,30 @@ jobs:
       - name: Compile x64 and x86, test and package unsigned installer
         shell: powershell
         run: .\build-windows.ps1
+      - name: Diagnose signing requirements on this disposable runner only
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -CertStoreLocation Cert:\CurrentUser\My -Subject 'CN=Marathi IME temporary CI validation' -NotAfter (Get-Date).AddDays(1)
+          $public = Join-Path $env:RUNNER_TEMP 'ime-ci-test.cer'
+          Export-Certificate -Cert $cert -FilePath $public | Out-Null
+          Import-Certificate -FilePath $public -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+          Import-Certificate -FilePath $public -CertStoreLocation Cert:\CurrentUser\TrustedPublisher | Out-Null
+          try {
+            foreach ($file in @('build\x64\Release\TaktakTIP.dll','build\Win32\Release\TaktakTIP.dll','build\x64\Release\TaktakSettings.exe')) {
+              $signed = Set-AuthenticodeSignature -FilePath $file -Certificate $cert -HashAlgorithm SHA256
+              if ($signed.Status -ne 'Valid') { throw "CI signing validation failed: $($signed.Status)" }
+            }
+            $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+            & $iscc 'installer\Taktak.iss'
+            if ($LASTEXITCODE -ne 0) { throw 'Probe package build failed' }
+            .\tests\test-installer.ps1 -AllowMachineChanges
+          } finally {
+            foreach ($store in @('Root','TrustedPublisher','My')) {
+              Remove-Item "Cert:\CurrentUser\$store\$($cert.Thumbprint)" -Force -ErrorAction SilentlyContinue
+            }
+          }
+          throw 'Diagnostic signing run only. No installer is approved for release from this run.'
       - name: Verify install, installed TSF typing, reinstall and clean uninstall
         shell: powershell
         run: .\tests\test-installer.ps1 -AllowMachineChanges
