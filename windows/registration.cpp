@@ -7,7 +7,7 @@ namespace {
 // This service has no candidate windows or custom UI and edits only through
 // TSF. Advertise the corresponding modern-host capabilities, without secure
 // mode, COM-less activation or a display-attribute provider.
-constexpr GUID supported_categories[]={GUID_TFCAT_TIP_KEYBOARD,GUID_TFCAT_TIPCAP_UIELEMENTENABLED,GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT};
+const GUID supported_categories[]={GUID_TFCAT_TIP_KEYBOARD,GUID_TFCAT_TIPCAP_UIELEMENTENABLED,GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT};
 class ComInit {
     HRESULT hr_=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
 public:
