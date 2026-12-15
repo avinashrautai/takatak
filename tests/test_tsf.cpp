@@ -1,5 +1,6 @@
 #include "common.hpp"
 #include <textstor.h>
+#include <olectl.h>
 #include <algorithm>
 #include <array>
 #include <cstdlib>
