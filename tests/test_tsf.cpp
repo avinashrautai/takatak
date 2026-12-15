@@ -27,8 +27,10 @@ class Store final:public ITextStoreACP {
     LONG start_=0,end_=0;
     bool read_only_=false;
     std::wstring text_;
+    HWND window_=nullptr;
     bool valid(LONG a,LONG b)const{return a>=0&&a<=b&&static_cast<size_t>(b)<=text_.size();}
 public:
+    explicit Store(HWND window):window_(window){}
     const std::wstring& text()const{return text_;}
     void caret(LONG at){
         check(valid(at,at),"host caret in document");start_=end_=at;
@@ -122,7 +124,7 @@ public:
         if(!rect||!clipped)return E_POINTER;*rect={0,0,100,20};*clipped=FALSE;return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetScreenExt(TsViewCookie,RECT* rect)override{if(!rect)return E_POINTER;*rect={0,0,100,20};return S_OK;}
-    HRESULT STDMETHODCALLTYPE GetWnd(TsViewCookie,HWND* window)override{if(!window)return E_POINTER;*window=nullptr;return S_OK;}
+    HRESULT STDMETHODCALLTYPE GetWnd(TsViewCookie,HWND* window)override{if(!window)return E_POINTER;*window=window_;return S_OK;}
 };
 void pump(){MSG message{};while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){TranslateMessage(&message);DispatchMessageW(&message);}}
 class Harness {
@@ -135,6 +137,7 @@ class Harness {
     ComPtr<ITfInputProcessorProfileMgr> profile_manager_;
     LANGID previous_language_=0;
     ComPtr<ITfKeystrokeMgr> keys_;
+    HWND window_=nullptr;
 public:
     ComPtr<Store> store;
     bool diagnostic_local_profile=false;
@@ -146,10 +149,17 @@ public:
         good(profiles_.As(&profile_manager_),"get modern profile manager");
         good(CoCreateInstance(CLSID_TF_ThreadMgr,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(thread_.GetAddressOf())),"create real TSF thread manager");
         good(thread_->Activate(&client_),"activate TSF thread");
+        WNDCLASSW cls{};cls.hInstance=GetModuleHandleW(nullptr);cls.lpfnWndProc=DefWindowProcW;cls.lpszClassName=L"MarathiIMEIntegrationHost";
+        check(RegisterClassW(&cls)!=0,"register test host window");
+        window_=CreateWindowExW(0,cls.lpszClassName,L"Marathi IME integration test",WS_OVERLAPPEDWINDOW|WS_VISIBLE,40,40,500,220,nullptr,nullptr,cls.hInstance,nullptr);
+        check(window_!=nullptr,"create real test host window");
         good(thread_->CreateDocumentMgr(document_.GetAddressOf()),"create real TSF document");
-        store.Attach(new Store);TfEditCookie cookie=0;
+        store.Attach(new Store(window_));TfEditCookie cookie=0;
         good(document_->CreateContext(client_,0,store.Get(),context_.GetAddressOf(),&cookie),"create real TSF context");
         good(document_->Push(context_.Get()),"push TSF context");good(thread_->SetFocus(document_.Get()),"focus TSF document");
+        ComPtr<ITfDocumentMgr> previous;
+        good(thread_->AssociateFocus(window_,document_.Get(),previous.GetAddressOf()),"associate host window and TSF document");
+        SetForegroundWindow(window_);SetFocus(window_);pump();
         good(profiles_->ChangeCurrentLanguage(kLanguage),"select Marathi input language");
         HRESULT activation=profile_manager_->ActivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,TF_IPPMF_FORPROCESS|TF_IPPMF_ENABLEPROFILE);
         if(FAILED(activation)){
@@ -174,10 +184,11 @@ public:
         check(selected,"Windows selected our native service");
     }
     ~Harness(){
+        ComPtr<ITfDocumentMgr> previous;thread_->AssociateFocus(window_,nullptr,previous.GetAddressOf());
         thread_->SetFocus(nullptr);document_->Pop(TF_POPF_ALL);context_.Reset();document_.Reset();store.Reset();
         profile_manager_->DeactivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,TF_IPPMF_FORPROCESS);
         profiles_->ChangeCurrentLanguage(previous_language_);keys_.Reset();
-        thread_->Deactivate();thread_.Reset();pump();SetKeyboardState(original_.data());
+        thread_->Deactivate();thread_.Reset();DestroyWindow(window_);pump();SetKeyboardState(original_.data());
     }
     bool key(unsigned vk,bool shift=false,bool ctrl=false,bool caps=false){
         std::array<BYTE,256> state{};state[VK_SHIFT]=shift?0x80:0;state[VK_CONTROL]=ctrl?0x80:0;state[VK_CAPITAL]=caps?1:0;
@@ -190,7 +201,15 @@ public:
         if(c==' '){check(!key(VK_SPACE),"space delegated to host");auto end=static_cast<LONG>(store->text().size());store->replace(end,end,L" ");continue;}
         bool shift=c>='A'&&c<='Z';unsigned vk=shift?c:static_cast<unsigned char>(c>='a'&&c<='z'?c-'a'+'A':c);
         if(c==';')vk=VK_OEM_1;
-        check(key(vk,shift),"printable key consumed by TIP");
+        const bool eaten=key(vk,shift);
+        if(!eaten){
+            CLSID foreground{};const HRESULT foreground_hr=keys_->GetForeground(&foreground);wchar_t id[40]{};StringFromGUID2(foreground,id,40);
+            TF_STATUS status{};context_->GetStatus(&status);ComPtr<ITfThreadMgrEx> extended;DWORD flags=0;
+            if(SUCCEEDED(thread_.As(&extended)))extended->GetActiveFlags(&flags);
+            std::wcerr<<L"Key not dispatched: foreground="<<id<<L" hr=0x"<<std::hex<<static_cast<unsigned long>(foreground_hr)
+                      <<L" thread flags="<<flags<<L" context dynamic="<<status.dwDynamicFlags<<std::dec<<L'\n';
+        }
+        check(eaten,"printable key consumed by TIP");
     }}
     void expect(const wchar_t* value,const char* name){check(store->text()==value,name);}
     void clear(){key(VK_SPACE);store->replace(0,static_cast<LONG>(store->text().size()),L"");pump();}
