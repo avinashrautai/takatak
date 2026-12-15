@@ -17,23 +17,32 @@ if (!($languages | Where-Object LanguageTag -eq 'mr-IN')) {
     $languages.Add('mr-IN')
     Set-WinUserLanguageList $languages -Force
 }
-function Run-Checked([string]$file, [string[]]$arguments) {
-    # Own the process handle and wait for this executable, not the entire
-    # descendant tree (Windows TSF may start system input helpers).
-    $info = New-Object System.Diagnostics.ProcessStartInfo
-    $info.FileName = $file
-    $info.Arguments = $arguments -join ' '
-    $info.UseShellExecute = $false
-    $process = New-Object System.Diagnostics.Process
-    $process.StartInfo = $info
-    try {
-        if (!$process.Start()) { throw "Could not start $file" }
-        if (!$process.WaitForExit(90000)) {
-            $process.Kill()
-            throw "Process timed out: $file"
+function Run-Checked([string]$file, [string[]]$arguments, [int[]]$RetryExitCodes = @()) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        $info = New-Object System.Diagnostics.ProcessStartInfo
+        $info.FileName = $file
+        $info.Arguments = $arguments -join ' '
+        $info.UseShellExecute = $false
+        $process = New-Object System.Diagnostics.Process
+        $process.StartInfo = $info
+        try {
+            if (!$process.Start()) { throw "Could not start $file" }
+            if (!$process.WaitForExit(90000)) {
+                $process.Kill()
+                throw "Process timed out: $file"
+            }
+            $exitCode = $process.ExitCode
+        } finally { $process.Dispose() }
+        if ($exitCode -eq 0) { return }
+        # Fresh processes avoid keeping a stale TSF catalog snapshot. This is
+        # bounded verification, not an assumption that registration succeeded.
+        if (($RetryExitCodes -contains $exitCode) -and $watch.Elapsed.TotalSeconds -lt 15) {
+            Start-Sleep -Milliseconds 500
+            continue
         }
-        if ($process.ExitCode -ne 0) { throw "$file returned $($process.ExitCode)" }
-    } finally { $process.Dispose() }
+        throw "$file returned $exitCode"
+    }
 }
 function Check-ComRegistry([bool]$installed) {
     foreach ($pair in @(@('Registry64','x64'), @('Registry32','x86'))) {
@@ -71,7 +80,8 @@ try {
                 try {
                     Write-Host "Running $arch $test"
                     $parameters = if ($test -eq 'taktak_registration_tests') { @('installed') } else { @() }
-                    Run-Checked "$PWD\build\$arch\Release\$test.exe" $parameters
+                    if ($test -eq 'taktak_registration_tests') { Run-Checked "$PWD\build\$arch\Release\$test.exe" $parameters @(5) }
+                    else { Run-Checked "$PWD\build\$arch\Release\$test.exe" $parameters }
                 } catch { Write-Warning $_; $failures += $_.ToString() }
             }
         }
@@ -87,7 +97,7 @@ try {
 }
 Check-ComRegistry $false
 foreach ($arch in @('x64','Win32')) {
-    Run-Checked "$PWD\build\$arch\Release\taktak_registration_tests.exe" @('absent')
+    Run-Checked "$PWD\build\$arch\Release\taktak_registration_tests.exe" @('absent') @(6)
 }
 if (Test-Path $testRoot) { throw 'Installation files survived uninstall.' }
 if (Test-Path "HKLM:\$appKey") { throw 'Uninstall entry survived uninstall.' }

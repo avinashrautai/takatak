@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <cwchar>
 #include <iostream>
 #include <string>
 
@@ -161,10 +162,16 @@ public:
             activation=profile_manager_->ActivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,TF_IPPMF_FORPROCESS|TF_IPPMF_ENABLEPROFILE);
         }
         good(activation,"activate native TIP through Windows");
-        good(thread_.As(&keys_),"get real TSF keystroke manager");pump();
-        TF_INPUTPROCESSORPROFILE active{};
-        good(profile_manager_->GetActiveProfile(GUID_TFCAT_TIP_KEYBOARD,&active),"query active native profile");
-        check(active.clsid==kClsid&&active.guidProfile==kProfile,"Windows selected our native service");
+        good(thread_.As(&keys_),"get real TSF keystroke manager");
+        good(thread_->SetFocus(document_.Get()),"restore document focus after language change");
+        TF_INPUTPROCESSORPROFILE active{};bool selected=false;HRESULT active_hr=E_FAIL;
+        for(int attempt=0;attempt<250;++attempt){
+            pump();active_hr=profile_manager_->GetActiveProfile(GUID_TFCAT_TIP_KEYBOARD,&active);
+            if(SUCCEEDED(active_hr)&&active.clsid==kClsid&&active.guidProfile==kProfile){selected=true;break;}
+            MsgWaitForMultipleObjectsEx(0,nullptr,20,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+        }
+        good(active_hr,"query active native profile");
+        check(selected,"Windows selected our native service");
     }
     ~Harness(){
         thread_->SetFocus(nullptr);document_->Pop(TF_POPF_ALL);context_.Reset();document_.Reset();store.Reset();
