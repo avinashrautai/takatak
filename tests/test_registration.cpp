@@ -38,6 +38,19 @@ int wmain(int argc,wchar_t** argv){
                 bool keyboard=false;GUID category{};ULONG fetched=0;
                 if(SUCCEEDED(category_hr))while(items->Next(1,&category,&fetched)==S_OK&&fetched)if(category==GUID_TFCAT_TIP_KEYBOARD)keyboard=true;
                 std::wcout<<L"Keyboard category: "<<(keyboard?L"present":L"missing")<<L" HRESULT 0x"<<std::hex<<static_cast<unsigned long>(category_hr)<<std::dec<<L'\n';
+                ComPtr<IEnumTfInputProcessorProfiles> modern_enum;
+                const HRESULT enum_hr=profiles->EnumProfiles(kLanguage,modern_enum.GetAddressOf());
+                std::wcout<<L"EnumProfiles HRESULT 0x"<<std::hex<<static_cast<unsigned long>(enum_hr)<<std::dec<<L'\n';
+                TF_INPUTPROCESSORPROFILE item{};ULONG got=0;
+                if(SUCCEEDED(enum_hr))while(modern_enum->Next(1,&item,&got)==S_OK&&got){
+                    wchar_t id[40]{},kind[40]{};StringFromGUID2(item.clsid,id,40);StringFromGUID2(item.catid,kind,40);
+                    std::wcout<<L"Modern profile type="<<item.dwProfileType<<L" clsid="<<id<<L" category="<<kind<<L'\n';
+                }
+                ComPtr<IEnumGUID> tip_categories;
+                const HRESULT tip_hr=categories->EnumItemsInCategory(GUID_TFCAT_CATEGORY_OF_TIP,tip_categories.GetAddressOf());
+                bool predefined_keyboard=false;
+                if(SUCCEEDED(tip_hr))while(tip_categories->Next(1,&category,&got)==S_OK&&got)if(category==GUID_TFCAT_TIP_KEYBOARD)predefined_keyboard=true;
+                std::wcout<<L"System keyboard category definition: "<<(predefined_keyboard?L"present":L"missing")<<L'\n';
             }
             if(installed){
                 if(FAILED(hr)||profile.clsid!=kClsid||profile.guidProfile!=kProfile||profile.langid!=kLanguage)result=5;
