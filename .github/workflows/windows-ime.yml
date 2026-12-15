@@ -21,13 +21,58 @@ jobs:
       - name: Compile x64 and x86, test and package unsigned installer
         shell: powershell
         run: .\build-windows.ps1
+      - name: Label the unsigned candidate's unverified installation status
+        shell: powershell
+        run: |
+          @"
+          Marathi Typewriter 0.2.1 unsigned diagnostic candidate
+          Commit: $env:GITHUB_SHA
+          Engine, physical-key and COM export tests passed for x86/x64.
+          Installed profile discovery/activation remains under investigation.
+          This is not a production-ready release or a passed Windows 10 acceptance build.
+          Keep an existing English keyboard enabled. Taktak is a temporary name.
+          "@ | Set-Content -Encoding utf8 'dist\TEST-STATUS.txt'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Marathi-IME-0.2.1-unsigned-test-candidate
+          path: |
+            dist/Taktak-0.2.1-Test-Setup-x64.exe
+            dist/Taktak-0.2.1-Source.zip
+            dist/SHA256SUMS.txt
+            dist/TEST-STATUS.txt
+          if-no-files-found: error
+      - name: Verify install, installed TSF typing, reinstall and clean uninstall
+        shell: powershell
+        run: .\tests\test-installer.ps1 -AllowMachineChanges
+      - name: Record validation scope
+        shell: powershell
+        run: |
+          @"
+          Marathi Typewriter 0.2.1 test build
+          Commit: $env:GITHUB_SHA
+          Runner: Windows Server 2022 x64 (not a Windows 10 user acceptance test)
+          Passed: x86 and x64 engine, physical keys and COM smoke tests.
+          Passed: silent install, reinstall, current-user profile enablement, x86/x64 registered COM activation.
+          Passed: installed native TSF document typing, composition, editing and clean uninstall.
+          Pending: Windows 10 real-application acceptance, final product name and production signing.
+          "@ | Set-Content -Encoding utf8 'dist\VALIDATION.txt'
       - uses: actions/upload-artifact@v4
         with:
           name: Taktak-Windows-x64-Setup
           path: |
-            dist/Taktak-0.2.0-Development-Setup-x64.exe
+            dist/Taktak-0.2.1-Test-Setup-x64.exe
+            dist/Taktak-0.2.1-Source.zip
             dist/SHA256SUMS.txt
+            dist/VALIDATION.txt
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-validation-logs
+          path: |
+            dist/*.log
+            build/**/Testing/Temporary/*.log
+          if-no-files-found: ignore
   publish:
     name: Publish installer to GitHub Releases
     needs: build
@@ -49,10 +94,10 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum -c SHA256SUMS.txt
-          tag="v0.2.0-dev.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          tag="v0.2.1-test.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" \
-            Taktak-0.2.0-Development-Setup-x64.exe SHA256SUMS.txt \
+            Taktak-0.2.1-Test-Setup-x64.exe Taktak-0.2.1-Source.zip SHA256SUMS.txt VALIDATION.txt \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "Taktak 0.2.0 - Windows x64 development build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
-            --notes "Unsigned development installer for Windows 10/11 x64, including x86 and x64 native TSF DLLs. Windows CI passed. Manual installation, profile registration and in-app typing tests remain required. Do not bypass Windows security controls. SHA256SUMS.txt contains the installer checksum."
+            --title "Marathi Typewriter 0.2.1 - test build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --notes "Unsigned test installer including x86/x64 native TSF DLLs. Automated installation, real TSF document typing, reinstallation and clean uninstallation passed on Windows Server 2022. Windows 10 real-app acceptance and signing remain pending. Taktak is a temporary working name. See VALIDATION.txt and SHA256SUMS.txt; matching source is included."
