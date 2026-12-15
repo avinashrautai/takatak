@@ -4,6 +4,10 @@
 #include <cwchar>
 namespace taktak::win {
 namespace {
+// This service has no candidate windows or custom UI and edits only through
+// TSF. Advertise the corresponding modern-host capabilities, without secure
+// mode, COM-less activation or a display-attribute provider.
+constexpr GUID supported_categories[]={GUID_TFCAT_TIP_KEYBOARD,GUID_TFCAT_TIPCAP_UIELEMENTENABLED,GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT};
 class ComInit {
     HRESULT hr_=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
 public:
@@ -30,7 +34,8 @@ HRESULT remove_com(){const auto p=cls_path();if(p.empty())return E_FAIL;LONG rc=
 HRESULT profiles(ComPtr<ITfInputProcessorProfileMgr>& p){return CoCreateInstance(CLSID_TF_InputProcessorProfiles,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(p.GetAddressOf()));}
 HRESULT categories(ComPtr<ITfCategoryMgr>& c){return CoCreateInstance(CLSID_TF_CategoryMgr,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(c.GetAddressOf()));}
 HRESULT remove_tsf(){
-    ComPtr<ITfCategoryMgr> c;HRESULT first=categories(c);if(SUCCEEDED(first))first=c->UnregisterCategory(kClsid,GUID_TFCAT_TIP_KEYBOARD,kClsid);
+    ComPtr<ITfCategoryMgr> c;HRESULT first=categories(c);
+    if(SUCCEEDED(first))for(const auto& category:supported_categories){HRESULT hr=c->UnregisterCategory(kClsid,category,kClsid);if(FAILED(hr)&&SUCCEEDED(first))first=hr;}
     ComPtr<ITfInputProcessorProfileMgr> p;HRESULT hr=profiles(p);if(SUCCEEDED(hr))hr=p->UnregisterProfile(kClsid,kLanguage,kProfile,0);
     return FAILED(hr)?hr:first;
 }
@@ -39,14 +44,9 @@ HRESULT register_service() noexcept {
     try{
         ComInit init;if(!init.ok())return init.result();const auto file=module_path();if(file.empty())return E_FAIL;
         HRESULT hr=add_com(file);if(FAILED(hr)){remove_com();return hr;}
-        ComPtr<ITfInputProcessorProfiles> service;
-        hr=CoCreateInstance(CLSID_TF_InputProcessorProfiles,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(service.GetAddressOf()));
-        if(SUCCEEDED(hr))hr=service->Register(kClsid);
-        ComPtr<ITfInputProcessorProfileMgr> p;if(SUCCEEDED(hr))hr=profiles(p);
+        ComPtr<ITfInputProcessorProfileMgr> p;hr=profiles(p);
         if(SUCCEEDED(hr))hr=p->RegisterProfile(kClsid,kLanguage,kProfile,kName,static_cast<ULONG>(wcslen(kName)),file.c_str(),static_cast<ULONG>(file.size()),0,nullptr,0,TRUE,0);
-        if(SUCCEEDED(hr)){ComPtr<ITfCategoryMgr> c;hr=categories(c);if(SUCCEEDED(hr))hr=c->RegisterCategory(kClsid,GUID_TFCAT_TIP_KEYBOARD,kClsid);}
-        // Only keyboard category is advertised. Secure mode, immersive, and
-        // UI-element support are intentionally not claimed before validation.
+        if(SUCCEEDED(hr)){ComPtr<ITfCategoryMgr> c;hr=categories(c);if(SUCCEEDED(hr))for(const auto& category:supported_categories){hr=c->RegisterCategory(kClsid,category,kClsid);if(FAILED(hr))break;}}
         if(FAILED(hr)){remove_tsf();remove_com();}return hr;
     }catch(...){return E_FAIL;}
 }
