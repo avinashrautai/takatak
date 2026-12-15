@@ -51,6 +51,15 @@ int wmain(int argc,wchar_t** argv){
                 bool predefined_keyboard=false;
                 if(SUCCEEDED(tip_hr))while(tip_categories->Next(1,&category,&got)==S_OK&&got)if(category==GUID_TFCAT_TIP_KEYBOARD)predefined_keyboard=true;
                 std::wcout<<L"System keyboard category definition: "<<(predefined_keyboard?L"present":L"missing")<<L'\n';
+                ComPtr<ITfTextInputProcessorEx> probe;
+                HRESULT local_hr=CoCreateInstance(kClsid,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(probe.GetAddressOf()));
+                wchar_t native_path[32768]{};
+                if(SUCCEEDED(local_hr)){
+                    const DWORD size=GetModuleFileNameW(GetModuleHandleW(L"TaktakTIP.dll"),native_path,32768);
+                    local_hr=profiles->RegisterProfile(kClsid,kLanguage,kProfile,kName,static_cast<ULONG>(wcslen(kName)),native_path,size,0,nullptr,0,TRUE,TF_RP_LOCALPROCESS);
+                    if(SUCCEEDED(local_hr))local_hr=profiles->GetProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,&item);
+                }
+                std::wcout<<L"Diagnostic local-process GetProfile HRESULT 0x"<<std::hex<<static_cast<unsigned long>(local_hr)<<std::dec<<L'\n';
             }
             if(installed){
                 if(FAILED(hr)||profile.clsid!=kClsid||profile.guidProfile!=kProfile||profile.langid!=kLanguage)result=5;

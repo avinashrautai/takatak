@@ -136,6 +136,7 @@ class Harness {
     ComPtr<ITfKeystrokeMgr> keys_;
 public:
     ComPtr<Store> store;
+    bool diagnostic_local_profile=false;
     Harness(){
         check(GetKeyboardState(original_.data())!=0,"save keyboard state");
         std::array<BYTE,256> empty{};check(SetKeyboardState(empty.data())!=0,"clear thread keyboard state");
@@ -149,7 +150,17 @@ public:
         good(document_->CreateContext(client_,0,store.Get(),context_.GetAddressOf(),&cookie),"create real TSF context");
         good(document_->Push(context_.Get()),"push TSF context");good(thread_->SetFocus(document_.Get()),"focus TSF document");
         good(profiles_->ChangeCurrentLanguage(kLanguage),"select Marathi input language");
-        good(profile_manager_->ActivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,TF_IPPMF_FORPROCESS|TF_IPPMF_ENABLEPROFILE),"activate installed native TIP through Windows");
+        HRESULT activation=profile_manager_->ActivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,TF_IPPMF_FORPROCESS|TF_IPPMF_ENABLEPROFILE);
+        if(FAILED(activation)){
+            diagnostic_local_profile=true;
+            std::cerr<<"Installed activation failed; probing process-local registration without accepting it as an installation pass.\n";
+            ComPtr<ITfTextInputProcessorEx> probe;
+            good(CoCreateInstance(kClsid,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(probe.GetAddressOf())),"load installed native COM server for local probe");
+            wchar_t path[32768]{};DWORD size=GetModuleFileNameW(GetModuleHandleW(L"TaktakTIP.dll"),path,32768);
+            good(profile_manager_->RegisterProfile(kClsid,kLanguage,kProfile,kName,static_cast<ULONG>(wcslen(kName)),path,size,0,nullptr,0,TRUE,TF_RP_LOCALPROCESS),"diagnostic local-process profile registration");
+            activation=profile_manager_->ActivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,TF_IPPMF_FORPROCESS|TF_IPPMF_ENABLEPROFILE);
+        }
+        good(activation,"activate native TIP through Windows");
         good(thread_.As(&keys_),"get real TSF keystroke manager");pump();
         TF_INPUTPROCESSORPROFILE active{};
         good(profile_manager_->GetActiveProfile(GUID_TFCAT_TIP_KEYBOARD,&active),"query active native profile");
@@ -180,6 +191,7 @@ public:
 }
 int wmain(){
     good(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED),"initialize COM");
+    bool local_probe=false;
     {
         Harness h;
         h.type("ejkBh 1234");h.expect(L"मराठी १२३४","native Marathi typing and numerals");
@@ -193,6 +205,8 @@ int wmain(){
         h.clear();h.store->readonly(true);check(!h.key('D'),"readonly key delegated");h.expect(L"","readonly document unchanged");h.store->readonly(false);
         h.type("fDr");h.expect(L"क्ति","real TSF conjunct replacement");
         h.clear();for(int i=0;i<100;++i)h.type("de");check(h.store->text().size()==200,"rapid native composition retains every syllable");
+        local_probe=h.diagnostic_local_profile;
     }
-    CoUninitialize();std::cout<<checks<<" real Windows TSF document checks passed\n";return 0;
+    CoUninitialize();std::cout<<checks<<" real Windows TSF document checks passed\n";
+    if(local_probe){std::cerr<<"Installation gate remains failed: document checks required a process-local profile.\n";return 3;}return 0;
 }
