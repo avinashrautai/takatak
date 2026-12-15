@@ -21,6 +21,26 @@ jobs:
       - name: Compile x64 and x86, test and package unsigned installer
         shell: powershell
         run: .\build-windows.ps1
+      - name: Label the unsigned candidate's unverified installation status
+        shell: powershell
+        run: |
+          @"
+          Marathi Typewriter 0.2.1 unsigned diagnostic candidate
+          Commit: $env:GITHUB_SHA
+          Engine, physical-key and COM export tests passed for x86/x64.
+          Installed profile discovery/activation remains under investigation.
+          This is not a production-ready release or a passed Windows 10 acceptance build.
+          Keep an existing English keyboard enabled. Taktak is a temporary name.
+          "@ | Set-Content -Encoding utf8 'dist\TEST-STATUS.txt'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Marathi-IME-0.2.1-unsigned-test-candidate
+          path: |
+            dist/Taktak-0.2.1-Test-Setup-x64.exe
+            dist/Taktak-0.2.1-Source.zip
+            dist/SHA256SUMS.txt
+            dist/TEST-STATUS.txt
+          if-no-files-found: error
       - name: Diagnose signing requirements on this disposable runner only
         shell: powershell
         run: |
