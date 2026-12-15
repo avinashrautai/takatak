@@ -15,6 +15,11 @@ int wmain(int argc,wchar_t** argv){
         else{
             TF_INPUTPROCESSORPROFILE profile{};
             hr=profiles->GetProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,&profile);
+            wchar_t clsid[40]{},guid[40]{};
+            StringFromGUID2(profile.clsid,clsid,40);StringFromGUID2(profile.guidProfile,guid,40);
+            std::wcout<<L"GetProfile HRESULT 0x"<<std::hex<<static_cast<unsigned long>(hr)
+                      <<L" type="<<profile.dwProfileType<<L" lang="<<profile.langid
+                      <<L" clsid="<<clsid<<L" profile="<<guid<<std::dec<<L'\n';
             if(installed){
                 if(FAILED(hr)||profile.clsid!=kClsid||profile.guidProfile!=kProfile||profile.langid!=kLanguage)result=5;
             }else if(SUCCEEDED(hr))result=6;

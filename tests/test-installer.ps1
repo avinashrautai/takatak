@@ -50,6 +50,7 @@ try {
     foreach ($attempt in 1..2) {
         Run-Checked $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$testRoot`"", "/LOG=`"$PWD\dist\install-$attempt.log`"")
         Check-ComRegistry $true
+        Write-Host "Installed attempt $attempt; verifying current-user profile and both application architectures."
         $settings = Join-Path $testRoot 'TaktakSettings.exe'
         Run-Checked $settings @('/enable-profile')
         Run-Checked $settings @('/check-profile')
