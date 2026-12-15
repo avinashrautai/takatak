@@ -150,7 +150,10 @@ public:
         store.Attach(new Store);TfEditCookie cookie=0;
         good(document_->CreateContext(client_,0,store.Get(),context_.GetAddressOf(),&cookie),"create real TSF context");
         good(document_->Push(context_.Get()),"push TSF context");good(thread_->SetFocus(document_.Get()),"focus TSF document");
-        good(service_->ActivateEx(thread_.Get(),client_,0),"activate native TIP");pump();
+        ComPtr<ITfClientId> clients;TfClientId service_id=TF_CLIENTID_NULL;
+        good(thread_.As(&clients),"get TSF client registry");
+        good(clients->GetClientId(kClsid,&service_id),"allocate distinct text-service client");
+        good(service_->ActivateEx(thread_.Get(),service_id,0),"activate native TIP");pump();
     }
     ~Harness(){
         service_->Deactivate();keys_.Reset();service_.Reset();
