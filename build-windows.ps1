@@ -16,9 +16,18 @@ if ($NoInstaller) { Write-Host 'Both DLLs built and Windows tests completed. Pac
 $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
 $iscc = if ($command) { $command.Source } else { Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe' }
 if (!(Test-Path -LiteralPath $iscc)) { throw 'Inno Setup 6.3+ not found; install it or use -NoInstaller.' }
+New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
+if (Test-Path '.git') {
+    Invoke-Checked 'git' @('archive','--format=zip','--output=dist/Taktak-0.2.1-Source.zip','HEAD')
+} else {
+    Compress-Archive -Path @('src','windows','tests','docs','installer','CMakeLists.txt','build-windows.ps1','README.md') -DestinationPath 'dist\Taktak-0.2.1-Source.zip' -Force
+}
 Invoke-Checked $iscc @('installer\Taktak.iss')
-$setup = 'dist\Taktak-0.2.0-Development-Setup-x64.exe'
+$setup = 'dist\Taktak-0.2.1-Test-Setup-x64.exe'
 if (!(Test-Path -LiteralPath $setup)) { throw 'Expected installer not generated.' }
-$hash = Get-FileHash -Algorithm SHA256 $setup
-"$($hash.Hash.ToLower())  $([IO.Path]::GetFileName($setup))" | Set-Content -Encoding ascii 'dist\SHA256SUMS.txt'
+$hashes = foreach ($file in @($setup, 'dist\Taktak-0.2.1-Source.zip')) {
+    $hash = Get-FileHash -Algorithm SHA256 $file
+    "$($hash.Hash.ToLower())  $([IO.Path]::GetFileName($file))"
+}
+$hashes | Set-Content -Encoding ascii 'dist\SHA256SUMS.txt'
 Write-Host "Unsigned development installer: $setup"

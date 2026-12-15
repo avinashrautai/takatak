@@ -126,46 +126,47 @@ public:
 void pump(){MSG message{};while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){TranslateMessage(&message);DispatchMessageW(&message);}}
 class Harness {
     std::array<BYTE,256> original_{};
-    HMODULE dll_=nullptr;
     TfClientId client_=TF_CLIENTID_NULL;
     ComPtr<ITfThreadMgr> thread_;
     ComPtr<ITfDocumentMgr> document_;
     ComPtr<ITfContext> context_;
-    ComPtr<ITfTextInputProcessorEx> service_;
-    ComPtr<ITfKeyEventSink> keys_;
+    ComPtr<ITfInputProcessorProfiles> profiles_;
+    ComPtr<ITfInputProcessorProfileMgr> profile_manager_;
+    LANGID previous_language_=0;
+    ComPtr<ITfKeystrokeMgr> keys_;
 public:
     ComPtr<Store> store;
-    explicit Harness(const wchar_t* file){
+    Harness(){
         check(GetKeyboardState(original_.data())!=0,"save keyboard state");
         std::array<BYTE,256> empty{};check(SetKeyboardState(empty.data())!=0,"clear thread keyboard state");
-        dll_=LoadLibraryW(file);check(dll_!=nullptr,"load native TIP");
-        using GetClass=HRESULT(WINAPI*)(REFCLSID,REFIID,void**);
-        auto get=reinterpret_cast<GetClass>(GetProcAddress(dll_,"DllGetClassObject"));check(get!=nullptr,"factory export");
-        ComPtr<IClassFactory> factory;good(get(kClsid,IID_PPV_ARGS(factory.GetAddressOf())),"get native factory");
-        good(factory->CreateInstance(nullptr,IID_PPV_ARGS(service_.GetAddressOf())),"create native service");
-        good(service_.As(&keys_),"get native keyboard sink");
+        good(CoCreateInstance(CLSID_TF_InputProcessorProfiles,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(profiles_.GetAddressOf())),"create profile manager");
+        good(profiles_->GetCurrentLanguage(&previous_language_),"remember input language");
+        good(profiles_.As(&profile_manager_),"get modern profile manager");
         good(CoCreateInstance(CLSID_TF_ThreadMgr,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(thread_.GetAddressOf())),"create real TSF thread manager");
         good(thread_->Activate(&client_),"activate TSF thread");
         good(thread_->CreateDocumentMgr(document_.GetAddressOf()),"create real TSF document");
         store.Attach(new Store);TfEditCookie cookie=0;
         good(document_->CreateContext(client_,0,store.Get(),context_.GetAddressOf(),&cookie),"create real TSF context");
         good(document_->Push(context_.Get()),"push TSF context");good(thread_->SetFocus(document_.Get()),"focus TSF document");
-        ComPtr<ITfClientId> clients;TfClientId service_id=TF_CLIENTID_NULL;
-        good(thread_.As(&clients),"get TSF client registry");
-        good(clients->GetClientId(kClsid,&service_id),"allocate distinct text-service client");
-        good(service_->ActivateEx(thread_.Get(),service_id,0),"activate native TIP");pump();
+        good(profiles_->ChangeCurrentLanguage(kLanguage),"select Marathi input language");
+        good(profile_manager_->ActivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,TF_IPPMF_FORPROCESS|TF_IPPMF_ENABLEPROFILE),"activate installed native TIP through Windows");
+        good(thread_.As(&keys_),"get real TSF keystroke manager");pump();
+        TF_INPUTPROCESSORPROFILE active{};
+        good(profile_manager_->GetActiveProfile(GUID_TFCAT_TIP_KEYBOARD,&active),"query active native profile");
+        check(active.clsid==kClsid&&active.guidProfile==kProfile,"Windows selected our native service");
     }
     ~Harness(){
-        service_->Deactivate();keys_.Reset();service_.Reset();
         thread_->SetFocus(nullptr);document_->Pop(TF_POPF_ALL);context_.Reset();document_.Reset();store.Reset();
-        thread_->Deactivate();thread_.Reset();pump();FreeLibrary(dll_);SetKeyboardState(original_.data());
+        profile_manager_->DeactivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kClsid,kProfile,nullptr,TF_IPPMF_FORPROCESS);
+        profiles_->ChangeCurrentLanguage(previous_language_);keys_.Reset();
+        thread_->Deactivate();thread_.Reset();pump();SetKeyboardState(original_.data());
     }
     bool key(unsigned vk,bool shift=false,bool ctrl=false,bool caps=false){
         std::array<BYTE,256> state{};state[VK_SHIFT]=shift?0x80:0;state[VK_CONTROL]=ctrl?0x80:0;state[VK_CAPITAL]=caps?1:0;
         check(SetKeyboardState(state.data())!=0,"set thread key modifiers");
-        BOOL tested=FALSE,eaten=FALSE;good(keys_->OnTestKeyDown(context_.Get(),vk,0,&tested),"test native key");
-        if(tested)good(keys_->OnKeyDown(context_.Get(),vk,0,&eaten),"native key edit session");
-        BOOL up=FALSE;good(keys_->OnKeyUp(context_.Get(),vk,0,&up),"native key release");pump();return eaten!=FALSE;
+        BOOL tested=FALSE,eaten=FALSE;good(keys_->TestKeyDown(vk,0,&tested),"test native key");
+        if(tested)good(keys_->KeyDown(vk,0,&eaten),"native key edit session");
+        BOOL up=FALSE;good(keys_->TestKeyUp(vk,0,&up),"test native key release");if(up)good(keys_->KeyUp(vk,0,&up),"native key release");pump();return eaten!=FALSE;
     }
     void type(const std::string& input){for(char c:input){
         if(c==' '){check(!key(VK_SPACE),"space delegated to host");auto end=static_cast<LONG>(store->text().size());store->replace(end,end,L" ");continue;}
@@ -177,10 +178,10 @@ public:
     void clear(){key(VK_SPACE);store->replace(0,static_cast<LONG>(store->text().size()),L"");pump();}
 };
 }
-int wmain(int argc,wchar_t** argv){
-    if(argc!=2)return 2;good(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED),"initialize COM");
+int wmain(){
+    good(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED),"initialize COM");
     {
-        Harness h(argv[1]);
+        Harness h;
         h.type("ejkBh 1234");h.expect(L"मराठी १२३४","native Marathi typing and numerals");
         h.clear();h.type("fdZ");h.expect(L"र्कि","native reph and prefix i");
         check(h.key(VK_BACK),"composition backspace consumed");h.expect(L"कि","native backspace restores previous composition");
