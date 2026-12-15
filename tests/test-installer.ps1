@@ -13,13 +13,10 @@ $clsid = '{8A7D47A5-E313-45D4-A3C8-6F1A59B6C720}'
 function Run-Checked([string]$file, [string[]]$arguments) {
     $parameters = @{ FilePath=$file; PassThru=$true; NoNewWindow=$true }
     if ($arguments.Count) { $parameters.ArgumentList=$arguments }
-    $process = Start-Process @parameters
-    if (!$process.WaitForExit(120000)) {
-        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-        throw "Process timed out: $file"
-    }
-    $process.Refresh()
-    if ($process.ExitCode -ne 0) { throw "$file returned $($process.ExitCode)" }
+    # -Wait keeps the native process handle alive. Polling a detached process
+    # can yield a null ExitCode in Windows PowerShell even after it exits.
+    $process = Start-Process @parameters -Wait
+    if ($null -eq $process.ExitCode -or $process.ExitCode -ne 0) { throw "$file returned $($process.ExitCode)" }
 }
 function Check-ComRegistry([bool]$installed) {
     foreach ($pair in @(@('Registry64','x64'), @('Registry32','x86'))) {
