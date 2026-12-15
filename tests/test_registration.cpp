@@ -9,6 +9,9 @@ int wmain(int argc,wchar_t** argv){
     HRESULT hr=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);if(FAILED(hr))return 3;
     int result=0;
     {
+        ComPtr<ITfThreadMgr> thread;TfClientId client=TF_CLIENTID_NULL;
+        hr=CoCreateInstance(CLSID_TF_ThreadMgr,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(thread.GetAddressOf()));
+        if(FAILED(hr)||FAILED(thread->Activate(&client))){CoUninitialize();return 8;}
         ComPtr<ITfInputProcessorProfileMgr> profiles;
         hr=CoCreateInstance(CLSID_TF_InputProcessorProfiles,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(profiles.GetAddressOf()));
         if(FAILED(hr))result=4;
@@ -27,6 +30,7 @@ int wmain(int argc,wchar_t** argv){
         ComPtr<ITfTextInputProcessorEx> service;
         hr=CoCreateInstance(kClsid,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(service.GetAddressOf()));
         if(installed?FAILED(hr):hr!=REGDB_E_CLASSNOTREG)result=7;
+        service.Reset();thread->Deactivate();
     }
     CoUninitialize();
     if(result)std::cerr<<"Installed registration check failed: "<<result<<" HRESULT 0x"<<std::hex<<static_cast<unsigned long>(hr)<<'\n';

@@ -10,6 +10,13 @@ $testRoot = Join-Path $env:RUNNER_TEMP 'Taktak-install-smoke'
 $setup = (Resolve-Path 'dist\Taktak-0.2.1-Test-Setup-x64.exe').Path
 $uninstall = Join-Path $testRoot 'unins000.exe'
 $clsid = '{8A7D47A5-E313-45D4-A3C8-6F1A59B6C720}'
+Write-Host "CI desktop session: $((Get-Process -Id $PID).SessionId)"
+# Match the documented end-user precondition: Marathi is present in Language settings.
+$languages = Get-WinUserLanguageList
+if (!($languages | Where-Object LanguageTag -eq 'mr-IN')) {
+    $languages.Add('mr-IN')
+    Set-WinUserLanguageList $languages -Force
+}
 function Run-Checked([string]$file, [string[]]$arguments) {
     # Own the process handle and wait for this executable, not the entire
     # descendant tree (Windows TSF may start system input helpers).
@@ -54,10 +61,17 @@ try {
         $settings = Join-Path $testRoot 'TaktakSettings.exe'
         Run-Checked $settings @('/enable-profile')
         Run-Checked $settings @('/check-profile')
+        $failures = @()
         foreach ($arch in @('x64','Win32')) {
-            Run-Checked "$PWD\build\$arch\Release\taktak_registration_tests.exe" @('installed')
-            Run-Checked "$PWD\build\$arch\Release\taktak_tsf_tests.exe" @()
+            foreach ($test in @('taktak_registration_tests','taktak_tsf_tests')) {
+                try {
+                    Write-Host "Running $arch $test"
+                    $parameters = if ($test -eq 'taktak_registration_tests') { @('installed') } else { @() }
+                    Run-Checked "$PWD\build\$arch\Release\$test.exe" $parameters
+                } catch { Write-Warning $_; $failures += $_.ToString() }
+            }
         }
+        if ($failures.Count) { throw ($failures -join "`n") }
         foreach ($file in @('docs\Keyboard-Layout.html','docs\LGPL-2.1.txt','source\Taktak-0.2.1-Source.zip')) {
             if (!(Test-Path (Join-Path $testRoot $file))) { throw "Installed file missing: $file" }
         }
