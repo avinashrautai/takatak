@@ -11,12 +11,22 @@ $setup = (Resolve-Path 'dist\Taktak-0.2.1-Test-Setup-x64.exe').Path
 $uninstall = Join-Path $testRoot 'unins000.exe'
 $clsid = '{8A7D47A5-E313-45D4-A3C8-6F1A59B6C720}'
 function Run-Checked([string]$file, [string[]]$arguments) {
-    $parameters = @{ FilePath=$file; PassThru=$true; NoNewWindow=$true }
-    if ($arguments.Count) { $parameters.ArgumentList=$arguments }
-    # -Wait keeps the native process handle alive. Polling a detached process
-    # can yield a null ExitCode in Windows PowerShell even after it exits.
-    $process = Start-Process @parameters -Wait
-    if ($null -eq $process.ExitCode -or $process.ExitCode -ne 0) { throw "$file returned $($process.ExitCode)" }
+    # Own the process handle and wait for this executable, not the entire
+    # descendant tree (Windows TSF may start system input helpers).
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $file
+    $info.Arguments = $arguments -join ' '
+    $info.UseShellExecute = $false
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $info
+    try {
+        if (!$process.Start()) { throw "Could not start $file" }
+        if (!$process.WaitForExit(90000)) {
+            $process.Kill()
+            throw "Process timed out: $file"
+        }
+        if ($process.ExitCode -ne 0) { throw "$file returned $($process.ExitCode)" }
+    } finally { $process.Dispose() }
 }
 function Check-ComRegistry([bool]$installed) {
     foreach ($pair in @(@('Registry64','x64'), @('Registry32','x86'))) {
