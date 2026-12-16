@@ -215,7 +215,15 @@ int wmain(){
         h.type("d");h.store->caret(0);pump();h.type("e");h.expect(L"मक","caret move never rewrites old text");
         h.clear();h.type("d");check(!h.key('C',false,true),"Ctrl shortcut delegated");h.expect(L"क","shortcut commits existing preedit");
         check(!h.key(VK_BACK),"committed backspace delegated");
-        check(h.key('A',false,false,true),"Caps English input consumed");h.expect(L"कA","Caps English inserted without transliteration");
+        h.clear();h.type("f");
+        check(!h.key(VK_CAPITAL,false,false,true),"Caps Lock delegated to Windows");
+        check(h.key('D',false,false,true),"Caps-shifted key consumed");
+        check(!h.key(VK_CAPITAL),"Caps Lock off delegated to Windows");
+        h.type("r");h.expect(L"क्ति","Caps Lock shifts Marathi input across an active composition");
+        h.clear();
+        check(h.key('4',false,false,true),"Caps-shifted number row consumed");
+        check(h.key(VK_NUMPAD5,false,false,true),"numpad with Caps Lock consumed");
+        h.expect(L"₹५","Caps Lock shifts number row and preserves numpad numerals");
         h.clear();h.store->readonly(true);check(!h.key('D'),"readonly key delegated");h.expect(L"","readonly document unchanged");h.store->readonly(false);
         h.type("fDr");h.expect(L"क्ति","real TSF conjunct replacement");
         h.clear();for(int i=0;i<100;++i)h.type("de");check(h.store->text().size()==200,"rapid native composition retains every syllable");
