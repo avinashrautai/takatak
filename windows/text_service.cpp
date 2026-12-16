@@ -163,7 +163,6 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
         switch(key.kind){
           case keys::Kind::Text:u=next.feed(key.value);break;
           case keys::Kind::Numpad:u=next.feed_numpad(key.value);break;
-          case keys::Kind::English:u=next.commit();u.committed.push_back(static_cast<unsigned char>(key.value));break;
           case keys::Kind::Backspace:if(!composition_)return S_FALSE;u=next.backspace();break;
           case keys::Kind::Escape:if(!composition_)return S_FALSE;u=next.cancel();break;
           default:return S_FALSE;
@@ -212,7 +211,7 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
     }
     bool wants(ITfContext* ctx,keys::Key key) noexcept {
         if(!active_||!writable(ctx))return false;
-        switch(key.kind){case keys::Kind::Text:case keys::Kind::Numpad:case keys::Kind::English:return true;
+        switch(key.kind){case keys::Kind::Text:case keys::Kind::Numpad:return true;
         case keys::Kind::Backspace:case keys::Kind::Escape:return composition_&&same(ctx,context_.Get());default:return false;}
     }
 public:

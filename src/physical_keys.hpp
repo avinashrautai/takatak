@@ -3,7 +3,7 @@
 #include <string_view>
 
 namespace taktak::keys {
-enum class Kind { Pass, Modifier, Text, Numpad, English, Backspace, Escape };
+enum class Kind { Pass, Modifier, Text, Numpad, Backspace, Escape };
 struct Key { Kind kind=Kind::Pass; char value=0; };
 // Set-1 scan codes for US ANSI physical positions, independent of the host's
 // keyboard character mapping. VK fallback is only for events without scan codes.
@@ -30,29 +30,24 @@ inline char from_vk(unsigned vk, bool shift) noexcept {
 }
 inline Key classify(unsigned vk, std::uint32_t lparam, bool shift,
                     bool shortcut, bool caps) noexcept {
-    if(vk==0x10||vk==0x11||vk==0x12||vk==0x5b||vk==0x5c||
+    if(vk==0x10||vk==0x11||vk==0x12||vk==0x14||vk==0x5b||vk==0x5c||
        (vk>=0xa0 && vk<=0xa5)) return {Kind::Modifier,0};
     if(shortcut) return {};
-    if(vk==0x08) return caps?Key{}:Key{Kind::Backspace,0};
-    if(vk==0x1b) return caps?Key{}:Key{Kind::Escape,0};
-    const Kind pad=caps?Kind::English:Kind::Numpad;
+    if(vk==0x08) return {Kind::Backspace,0};
+    if(vk==0x1b) return {Kind::Escape,0};
+    constexpr Kind pad=Kind::Numpad;
     if(vk>=0x60 && vk<=0x69) return {pad,static_cast<char>('0'+vk-0x60)};
     switch(vk){case 0x6a:return {pad,'*'};case 0x6b:return {pad,'+'};
     case 0x6d:return {pad,'-'};case 0x6e:return {pad,'.'};
     case 0x6f:return {pad,'/'};default:break;}
     // Only printable ASCII physical keys are intercepted. Space, Enter, Tab,
     // Delete, cursor/navigation, IME packets and touch input pass to the host.
-    const char fallback=from_vk(vk,shift);
+    const bool shifted=shift||caps;
+    const char fallback=from_vk(vk,shifted);
     if(!fallback || (lparam & 0x01000000u)) return {};
     const unsigned scan=(lparam>>16)&0xffu;
-    char value=scan?from_scan(scan,shift):fallback;
+    const char value=scan?from_scan(scan,shifted):fallback;
     if(!value)return {};
-    if(caps){
-        // Standard Caps Lock letter behavior; shifted symbol row unchanged.
-        if(value>='a'&&value<='z')value=static_cast<char>(value-'a'+'A');
-        else if(value>='A'&&value<='Z')value=static_cast<char>(value-'A'+'a');
-        return {Kind::English,value};
-    }
     return {Kind::Text,value};
 }
 }

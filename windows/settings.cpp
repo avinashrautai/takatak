@@ -49,7 +49,7 @@ case WM_CREATE:
     native_radio=child(hwnd,L"BUTTON",L"Marathi (\u0967\u0968\u0969\u096A\u096B) - default",BS_AUTORADIOBUTTON|WS_GROUP|WS_TABSTOP,18,84,400,26,native_id);
     western_radio=child(hwnd,L"BUTTON",L"Western (12345)",BS_AUTORADIOBUTTON|WS_TABSTOP,18,114,400,26,western_id);
     CheckRadioButton(hwnd,native_id,western_id,current_digits()?western_id:native_id);
-    child(hwnd,L"STATIC",L"Caps Lock ON: English/symbols (standard Caps behavior).\r\nCaps Lock OFF: Marathi. Win + Space: switch keyboard.",0,18,155,440,50);
+    child(hwnd,L"STATIC",L"In Marathi: Caps Lock ON uses the Shift layer.\r\nUse Win + Space to switch between Marathi and English.",0,18,155,440,50);
     child(hwnd,L"BUTTON",L"Enable Marathi profile for me",BS_PUSHBUTTON|WS_TABSTOP,18,218,235,32,enable_id);
     child(hwnd,L"BUTTON",L"Keyboard layout",BS_PUSHBUTTON|WS_TABSTOP,18,264,235,32,layout_id);
     child(hwnd,L"BUTTON",L"Close",BS_PUSHBUTTON|WS_TABSTOP,355,264,90,32,close_id);
