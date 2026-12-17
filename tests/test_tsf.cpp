@@ -3,6 +3,7 @@
 #include <olectl.h>
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdlib>
 #include <cwchar>
 #include <iostream>
@@ -226,7 +227,17 @@ int wmain(){
         h.expect(L"₹५","Caps Lock shifts number row and preserves numpad numerals");
         h.clear();h.store->readonly(true);check(!h.key('D'),"readonly key delegated");h.expect(L"","readonly document unchanged");h.store->readonly(false);
         h.type("fDr");h.expect(L"क्ति","real TSF conjunct replacement");
-        h.clear();for(int i=0;i<100;++i)h.type("de");check(h.store->text().size()==200,"rapid native composition retains every syllable");
+        h.clear();
+        constexpr int pairs=1000;
+        std::wstring expected;
+        for(int i=0;i<pairs;++i)expected+=L"कम";
+        const auto start=std::chrono::steady_clock::now();
+        for(int i=0;i<pairs;++i)h.type("de");
+        const auto elapsed=std::chrono::steady_clock::now()-start;
+        check(h.store->text()==expected,"rapid native composition retains every syllable in order");
+        std::cout<<pairs*2<<" TSF keys: "
+                 <<std::chrono::duration<double,std::micro>(elapsed).count()/(pairs*2)
+                 <<" us/key mean in the Windows test host\n";
     }
     CoUninitialize();std::cout<<checks<<" real Windows TSF document checks passed\n";
     return 0;
