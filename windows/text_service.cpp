@@ -153,8 +153,9 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
     }
     HRESULT apply(ITfContext* ctx,TfEditCookie ec,keys::Key key,bool& consumed){
         ChangeGuard guard(changing_);
+        if(!writable(ctx)){if(composition_)end_here(ec);return S_FALSE;}
         ComPtr<ITfRange> sel;HRESULT hr=selection(ctx,ec,sel);if(FAILED(hr))return hr;
-        if(!writable(ctx)||sensitive(ctx,ec,sel.Get())){if(composition_)end_here(ec);return S_FALSE;}
+        if(sensitive(ctx,ec,sel.Get())){if(composition_)end_here(ec);return S_FALSE;}
         if(composition_&&!matches(ctx,ec,sel.Get())){
             hr=end_here(ec);if(FAILED(hr))return hr;
             if(key.kind==keys::Kind::Backspace||key.kind==keys::Kind::Escape)return S_FALSE;
@@ -209,10 +210,16 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
         if(FAILED(move_caret(ctx,ec,r.Get()))){end_here(ec);return S_OK;}
         engine_=std::move(next);return S_OK;
     }
-    bool wants(ITfContext* ctx,keys::Key key) noexcept {
-        if(!active_||!writable(ctx))return false;
+    // Classification is independent of the host's writable status. Query
+    // status during TestKeyDown and again inside the actual edit transaction,
+    // but do not repeat the same host/compartment queries before that transaction.
+    bool accepts_key(ITfContext* ctx,keys::Key key) noexcept {
+        if(!active_||!ctx)return false;
         switch(key.kind){case keys::Kind::Text:case keys::Kind::Numpad:return true;
         case keys::Kind::Backspace:case keys::Kind::Escape:return composition_&&same(ctx,context_.Get());default:return false;}
+    }
+    bool wants(ITfContext* ctx,keys::Key key) noexcept {
+        return accepts_key(ctx,key)&&writable(ctx);
     }
 public:
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id,void** p) override {
@@ -262,7 +269,7 @@ public:
         auto key=decode(w,l);
         if(w<eaten_.size())eaten_[w]=false;
         if(composition_&&!same(ctx,context_.Get()))finish();
-        if(!wants(ctx,key)){if(key.kind!=keys::Kind::Modifier)finish();return S_OK;}
+        if(!accepts_key(ctx,key)){if(key.kind!=keys::Kind::Modifier)finish();return S_OK;}
         bool consumed=false;
         auto hr=request(ctx,client_,TF_ES_SYNC|TF_ES_READWRITE,[&](TfEditCookie ec){return apply(ctx,ec,key,consumed);});
         if(FAILED(hr)&&!consumed)finish();
