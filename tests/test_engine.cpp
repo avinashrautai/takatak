@@ -23,7 +23,7 @@ void expect(std::string_view keys, std::u32string_view expected) {
 int main() {
     for (const auto& item : std::array<std::pair<std::string_view,std::u32string_view>,36>{{
         {"d",U"क"},{"[k",U"ख"},{"x",U"ग"},{"?k",U"घ"},{"}",U"ङ"},
-        {"p",U"च"},{"N",U"छ"},{"t",U"ज"},{">",U"झ"},{"|",U"ञ"},
+        {"p",U"च"},{"N",U"छ"},{"t",U"ज"},{">",U"झ"},{"|",U"ध्य"},
         {"V",U"ट"},{"B",U"ठ"},{"M",U"ड"},{"<",U"ढ"},{".k",U"ण"},
         {"r",U"त"},{"Fk",U"थ"},{"n",U"द"},{"/k",U"ध"},{"u",U"न"},
         {"i",U"प"},{"Q",U"फ"},{"c",U"ब"},{"Hk",U"भ"},{"e",U"म"},
@@ -47,6 +47,22 @@ int main() {
         {"fLFk",U"स्थि"},{"f'p",U"श्चि"},{"d+~",U"क़्"},{"D;",U"क्य"},{"fD;",U"क्यि"},
         {"fJ",U"श्रि"}
     }}) expect(item.first,item.second);
+    // Reported Marathi typing and regression cases.
+    expect("v|k;",U"अध्याय");
+    expect("|k",U"ध्या");
+    expect("jkmr",U"राउत");
+    expect("jkmwr",U"राऊत");
+    expect("jq",U"रु");
+    expect("jw",U"रू");
+    expect("yM~Mw",U"लड्डू");
+    expect("Dq",U"कु");
+    expect("Fq",U"थु");
+    expect("Dw",U"कू");
+    expect("Ds",U"के");
+    expect("D~",U"क्");
+    expect("D~r",U"क्त");
+    expect("}+",U"ञ");
+    expect("D}+",U"क्ञ");
     expect("ejkBh",U"मराठी");
     expect("ueLrs",U"नमस्ते");
     expect("ejkBh !@#$%^&*()",U"मराठी !@#₹:'-*()");
@@ -99,3 +115,4 @@ int main() {
     std::cout << checks << " checks, " << failed << " failures\n";
     return failed?1:0;
 }
+

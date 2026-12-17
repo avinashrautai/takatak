@@ -248,6 +248,17 @@ int wmain(){
         h.expect(L"₹५","Caps Lock shifts number row and preserves numpad numerals");
         h.clear();h.store->readonly(true);check(!h.key('D'),"readonly key delegated");h.expect(L"","readonly document unchanged");h.store->readonly(false);
         h.type("fDr");h.expect(L"क्ति","real TSF conjunct replacement");
+        h.clear();h.type("jkmwr");h.expect(L"राऊत","native independent long U");
+        h.clear();h.type("v");check(h.key(VK_OEM_5,true),"shift backslash consumed");
+        h.type("k;");h.expect(L"अध्याय","native shift backslash dhya");
+        h.clear();h.type("yM");check(h.key(VK_OEM_3,true),"explicit halant consumed");
+        h.type("Mw");h.expect(L"लड्डू","native retroflex doubled conjunct");
+        h.clear();h.type("Dq");h.expect(L"कु","native half consonant with vowel");
+        h.clear();h.type("D");check(h.key(VK_OEM_3,true),"duplicate halant key consumed");
+        h.type("r");h.expect(L"क्त","native halant cannot duplicate");
+        h.clear();check(h.key(VK_OEM_6,true),"shift right bracket consumed");
+        check(h.key(VK_OEM_PLUS,true),"alternate nasal key consumed");
+        h.expect(L"ञ","native alternate nya");
         for(const size_t documentLength:{size_t(0),size_t(50000)}){
             h.clear();
             std::wstring expected(documentLength,L'अ');

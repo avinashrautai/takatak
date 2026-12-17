@@ -87,6 +87,7 @@ Update Engine::feed(char key) {
     if (key == '~') {
         // New explicit sequence a~ produces visarga (previous Shift+5 is colon).
         if (state_.marks == U"ं") { remember(); state_.marks = U"ः"; }
+        else if (state_.dead() && state_.vowel.empty() && state_.marks.empty()) { return finish(); }
         else if (!state_.base.empty() && !state_.independent && !state_.dead() && state_.vowel.empty() && !state_.prefix_i && state_.marks.empty()) { remember(); state_.base += virama; }
         else { flush(out.committed); remember(); state_.base = U"्"; }
         return finish();
@@ -98,6 +99,11 @@ Update Engine::feed(char key) {
         return finish();
     }
     if (key == '+') {
+        // Rare nasal on an explicit two-key sequence, freeing Shift+Backslash
+        // for ध्य without requiring AltGr. Works inside conjuncts too.
+        if (!state_.base.empty() && !state_.independent && state_.base.back() == U'ङ' && state_.marks.empty() && state_.vowel.empty()) {
+            remember(); state_.base.back() = U'ञ'; return finish();
+        }
         if (!state_.base.empty() && !state_.independent && state_.base.back() != U'़' && state_.marks.empty() && state_.vowel.empty()) {
             remember(); state_.base.insert(state_.base.end() - (state_.dead() ? 1 : 0), U'़');
         } else { flush(out.committed); remember(); state_.base = U"़"; }
@@ -116,8 +122,14 @@ Update Engine::feed(char key) {
             else if (old == U"उ" && key == 'w') combined = U'ऊ';
             if (combined) { remember(); state_.base = combined; return finish(); }
         }
-        if (!state_.independent && state_.dead() && key == 'k' && state_.vowel.empty() && state_.marks.empty()) {
-            remember(); state_.base.pop_back(); return finish();
+        if (!state_.independent && state_.dead() && state_.vowel.empty() && state_.marks.empty()) {
+            // Typewriter half-letter + vowel resolves the trailing virama.
+            // The traditional 'k' completes the consonant without a matra.
+            if (key == 'k' || !state_.prefix_i) {
+                remember(); state_.base.pop_back();
+                if (key != 'k') state_.vowel = value;
+                return finish();
+            }
         }
         if (!state_.independent && !state_.base.empty() && !state_.dead() && !state_.prefix_i && state_.marks.empty()) {
             if (state_.vowel.empty()) { remember(); state_.vowel = value; return finish(); }
@@ -144,3 +156,4 @@ std::string utf8(const std::u32string& input) {
     return out;
 }
 }
+
