@@ -54,16 +54,19 @@ Digits digits() noexcept {
     if(RegGetValueW(HKEY_CURRENT_USER,kSettings,L"WesternDigits",RRF_RT_REG_DWORD,nullptr,&data,&size)==ERROR_SUCCESS&&data==1)return Digits::Western;
     return Digits::Marathi;
 }
-bool nonzero_compartment(ITfContext* ctx,REFGUID guid) noexcept {
-    ComPtr<ITfCompartmentMgr> mgr;ComPtr<ITfCompartment> value;
-    if(FAILED(ctx->QueryInterface(IID_PPV_ARGS(mgr.GetAddressOf())))||FAILED(mgr->GetCompartment(guid,value.GetAddressOf())))return false;
+bool nonzero_compartment(ITfCompartmentMgr* mgr,REFGUID guid) noexcept {
+    ComPtr<ITfCompartment> value;
+    if(FAILED(mgr->GetCompartment(guid,value.GetAddressOf())))return false;
     VARIANT v;VariantInit(&v);bool blocked=SUCCEEDED(value->GetValue(&v))&&v.vt==VT_I4&&v.lVal!=0;VariantClear(&v);return blocked;
 }
 bool writable(ITfContext* ctx) noexcept {
     if(!ctx)return false;
     TF_STATUS status{};
-    return SUCCEEDED(ctx->GetStatus(&status))&&!(status.dwDynamicFlags&(TF_SD_READONLY|TF_SD_LOADING))&&
-      !nonzero_compartment(ctx,GUID_COMPARTMENT_KEYBOARD_DISABLED)&&!nonzero_compartment(ctx,GUID_COMPARTMENT_EMPTYCONTEXT);
+    if(FAILED(ctx->GetStatus(&status))||(status.dwDynamicFlags&(TF_SD_READONLY|TF_SD_LOADING)))return false;
+    ComPtr<ITfCompartmentMgr> mgr;
+    if(FAILED(ctx->QueryInterface(IID_PPV_ARGS(mgr.GetAddressOf()))))return true;
+    return !nonzero_compartment(mgr.Get(),GUID_COMPARTMENT_KEYBOARD_DISABLED)&&
+           !nonzero_compartment(mgr.Get(),GUID_COMPARTMENT_EMPTYCONTEXT);
 }
 HRESULT selection(ITfContext* ctx,TfEditCookie ec,ComPtr<ITfRange>& range) noexcept {
     TF_SELECTION s{};ULONG n=0;HRESULT hr=ctx->GetSelection(ec,TF_DEFAULT_SELECTION,1,&s,&n);
@@ -134,9 +137,8 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
         if(!asynchronous&&SUCCEEDED(request(ctx.Get(),id,TF_ES_SYNC|TF_ES_READWRITE,end)))return;
         request(ctx.Get(),id,TF_ES_ASYNC|TF_ES_READWRITE,end);
     }
-    bool matches(ITfContext* ctx,TfEditCookie ec,ITfRange* sel) {
-        if(!composition_||!same(ctx,context_.Get()))return false;
-        ComPtr<ITfRange> r;if(FAILED(composition_->GetRange(r.GetAddressOf())))return false;
+    bool matches(TfEditCookie ec,ITfRange* sel,ComPtr<ITfRange>& r) {
+        if(FAILED(composition_->GetRange(r.GetAddressOf()))||!r)return false;
         LONG a=1,b=1;
         if(FAILED(sel->CompareStart(ec,r.Get(),TF_ANCHOR_END,&a))||a!=0||
            FAILED(sel->CompareEnd(ec,r.Get(),TF_ANCHOR_END,&b))||b!=0)return false;
@@ -153,13 +155,16 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
     }
     HRESULT apply(ITfContext* ctx,TfEditCookie ec,keys::Key key,bool& consumed){
         ChangeGuard guard(changing_);
+        if(!writable(ctx)){if(composition_)end_here(ec);return S_FALSE;}
         ComPtr<ITfRange> sel;HRESULT hr=selection(ctx,ec,sel);if(FAILED(hr))return hr;
-        if(!writable(ctx)||sensitive(ctx,ec,sel.Get())){if(composition_)end_here(ec);return S_FALSE;}
-        if(composition_&&!matches(ctx,ec,sel.Get())){
+        if(sensitive(ctx,ec,sel.Get())){if(composition_)end_here(ec);return S_FALSE;}
+        ComPtr<ITfRange> r;
+        if(composition_&&(!same(ctx,context_.Get())||!matches(ec,sel.Get(),r))){
+            r.Reset();
             hr=end_here(ec);if(FAILED(hr))return hr;
             if(key.kind==keys::Kind::Backspace||key.kind==keys::Kind::Escape)return S_FALSE;
         }
-        Engine next=engine_;next.set_digits(digits_);Update u;
+        Engine next=engine_;Update u;
         switch(key.kind){
           case keys::Kind::Text:u=next.feed(key.value);break;
           case keys::Kind::Numpad:u=next.feed_numpad(key.value);break;
@@ -169,13 +174,12 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
         }
         if(!u.handled)return S_FALSE;
         const auto prefix=wide(u.committed),pending=wide(u.preedit),all=prefix+pending;
-        ComPtr<ITfRange> r;
         if(composition_){
-            hr=composition_->GetRange(r.GetAddressOf());if(FAILED(hr))return hr;
             hr=r->SetText(ec,0,all.c_str(),static_cast<LONG>(all.size()));
             if(FAILED(hr))return hr;
             consumed=true;
         }else{
+            r.Reset();
             ComPtr<ITfInsertAtSelection> insert;
             hr=ctx->QueryInterface(IID_PPV_ARGS(insert.GetAddressOf()));if(FAILED(hr))return hr;
             if(pending.empty()){
@@ -209,8 +213,8 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
         if(FAILED(move_caret(ctx,ec,r.Get()))){end_here(ec);return S_OK;}
         engine_=std::move(next);return S_OK;
     }
-    bool wants(ITfContext* ctx,keys::Key key) noexcept {
-        if(!active_||!writable(ctx))return false;
+    bool handles_key(ITfContext* ctx,keys::Key key) noexcept {
+        if(!ctx)return false;
         switch(key.kind){case keys::Kind::Text:case keys::Kind::Numpad:return true;
         case keys::Kind::Backspace:case keys::Kind::Escape:return composition_&&same(ctx,context_.Get());default:return false;}
     }
@@ -253,7 +257,7 @@ public:
     HRESULT STDMETHODCALLTYPE OnSetFocus(BOOL foreground) override {if(!foreground){finish();eaten_.fill(false);}return S_OK;}
     HRESULT STDMETHODCALLTYPE OnTestKeyDown(ITfContext* ctx,WPARAM w,LPARAM l,BOOL* eat) override {
         if(!eat)return E_POINTER;*eat=FALSE;if(!active_)return S_OK;
-        auto key=decode(w,l);if(wants(ctx,key))*eat=TRUE;
+        auto key=decode(w,l);if(handles_key(ctx,key)&&writable(ctx))*eat=TRUE;
         else if(key.kind!=keys::Kind::Modifier)finish();
         return S_OK;
     }
@@ -262,7 +266,8 @@ public:
         auto key=decode(w,l);
         if(w<eaten_.size())eaten_[w]=false;
         if(composition_&&!same(ctx,context_.Get()))finish();
-        if(!wants(ctx,key)){if(key.kind!=keys::Kind::Modifier)finish();return S_OK;}
+        if(!handles_key(ctx,key)){if(key.kind!=keys::Kind::Modifier)finish();return S_OK;}
+        // Check writability inside the edit session, where the document is locked.
         bool consumed=false;
         auto hr=request(ctx,client_,TF_ES_SYNC|TF_ES_READWRITE,[&](TfEditCookie ec){return apply(ctx,ec,key,consumed);});
         if(FAILED(hr)&&!consumed)finish();
@@ -288,7 +293,7 @@ public:
     }
     HRESULT STDMETHODCALLTYPE OnEndEdit(ITfContext* ctx,TfEditCookie ec,ITfEditRecord*) override {
         if(changing_||!composition_||!same(ctx,context_.Get()))return S_OK;
-        try{ComPtr<ITfRange> sel;if(FAILED(selection(ctx,ec,sel))||!matches(ctx,ec,sel.Get()))finish(true);}catch(...){finish(true);}
+        try{ComPtr<ITfRange> sel,range;if(FAILED(selection(ctx,ec,sel))||!matches(ec,sel.Get(),range))finish(true);}catch(...){finish(true);}
         return S_OK;
     }
 };
