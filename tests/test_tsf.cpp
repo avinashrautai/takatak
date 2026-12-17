@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <chrono>
+#include <vector>
 #include <cwchar>
 #include <iostream>
 #include <string>
@@ -127,6 +129,21 @@ public:
     HRESULT STDMETHODCALLTYPE GetWnd(TsViewCookie,HWND* window)override{if(!window)return E_POINTER;*window=window_;return S_OK;}
 };
 void pump(){MSG message{};while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){TranslateMessage(&message);DispatchMessageW(&message);}}
+using Clock = std::chrono::steady_clock;
+double micros(Clock::duration d){return std::chrono::duration<double,std::micro>(d).count();}
+struct KeyTiming {
+    std::vector<double> test,edit,total;
+    void report(const char* label) {
+        auto summary=[](const char* name,std::vector<double>& values){
+            std::sort(values.begin(),values.end());
+            std::cout<<" "<<name<<"_p50_us="<<values[values.size()/2]
+                     <<" "<<name<<"_p95_us="<<values[(values.size()-1)*95/100]
+                     <<" "<<name<<"_max_us="<<values.back();
+        };
+        std::cout<<"TSF_LATENCY "<<label<<" samples="<<total.size();
+        summary("test",test);summary("edit",edit);summary("total",total);std::cout<<'\n';
+    }
+};
 class Harness {
     std::array<BYTE,256> original_{};
     TfClientId client_=TF_CLIENTID_NULL;
@@ -179,12 +196,17 @@ public:
         profiles_->ChangeCurrentLanguage(previous_language_);keys_.Reset();
         thread_->Deactivate();thread_.Reset();DestroyWindow(window_);pump();SetKeyboardState(original_.data());
     }
-    bool key(unsigned vk,bool shift=false,bool ctrl=false,bool caps=false){
+    bool key(unsigned vk,bool shift=false,bool ctrl=false,bool caps=false,KeyTiming* timing=nullptr){
         std::array<BYTE,256> state{};state[VK_SHIFT]=shift?0x80:0;state[VK_CONTROL]=ctrl?0x80:0;state[VK_CAPITAL]=caps?1:0;
         check(SetKeyboardState(state.data())!=0,"set thread key modifiers");
+        const auto start=Clock::now();
         BOOL tested=FALSE,eaten=FALSE;good(keys_->TestKeyDown(vk,0,&tested),"test native key");
+        const auto afterTest=Clock::now();
         if(tested)good(keys_->KeyDown(vk,0,&eaten),"native key edit session");
-        BOOL up=FALSE;good(keys_->TestKeyUp(vk,0,&up),"test native key release");if(up)good(keys_->KeyUp(vk,0,&up),"native key release");pump();return eaten!=FALSE;
+        const auto afterEdit=Clock::now();
+        BOOL up=FALSE;good(keys_->TestKeyUp(vk,0,&up),"test native key release");if(up)good(keys_->KeyUp(vk,0,&up),"native key release");pump();
+        if(timing){timing->test.push_back(micros(afterTest-start));timing->edit.push_back(micros(afterEdit-afterTest));timing->total.push_back(micros(Clock::now()-start));}
+        return eaten!=FALSE;
     }
     void type(const std::string& input){for(char c:input){
         if(c==' '){check(!key(VK_SPACE),"space delegated to host");auto end=static_cast<LONG>(store->text().size());store->replace(end,end,L" ");continue;}
@@ -226,7 +248,19 @@ int wmain(){
         h.expect(L"₹५","Caps Lock shifts number row and preserves numpad numerals");
         h.clear();h.store->readonly(true);check(!h.key('D'),"readonly key delegated");h.expect(L"","readonly document unchanged");h.store->readonly(false);
         h.type("fDr");h.expect(L"क्ति","real TSF conjunct replacement");
-        h.clear();for(int i=0;i<100;++i)h.type("de");check(h.store->text().size()==200,"rapid native composition retains every syllable");
+        for(const size_t documentLength:{size_t(0),size_t(50000)}){
+            h.clear();
+            std::wstring expected(documentLength,L'अ');
+            if(documentLength){h.store->replace(0,0,expected);pump();}
+            KeyTiming timings;
+            for(int i=0;i<500;++i){
+                check(h.key('D',false,false,false,&timings),"rapid ka consumed");
+                check(h.key('E',false,false,false,&timings),"rapid ma consumed");
+                expected+=L"कम";
+            }
+            check(h.store->text()==expected,"rapid native input preserves every character and order");
+            timings.report(documentLength?"long-document":"empty-document");
+        }
     }
     CoUninitialize();std::cout<<checks<<" real Windows TSF document checks passed\n";
     return 0;
