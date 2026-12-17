@@ -1,4 +1,5 @@
 #include "engine.hpp"
+#include "m17n_compat_cases.hpp"
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -21,6 +22,7 @@ void expect(std::string_view keys, std::u32string_view expected) {
     check(actual==expected,std::string(keys)+" expected "+utf8(std::u32string(expected))+" got "+utf8(actual));
 }
 int main() {
+    for (const auto& item : kM17nCases) expect(item.first,item.second);
     for (const auto& item : std::array<std::pair<std::string_view,std::u32string_view>,36>{{
         {"d",U"क"},{"[k",U"ख"},{"x",U"ग"},{"?k",U"घ"},{"}",U"ङ"},
         {"p",U"च"},{"N",U"छ"},{"t",U"ज"},{">",U"झ"},{"|",U"ध्य"},
@@ -50,6 +52,29 @@ int main() {
     // Reported Marathi typing and regression cases.
     expect("v|k;",U"अध्याय");
     expect("|k",U"ध्या");
+    expect(">k",U"झा");
+    expect(">kZ",U"र्झ");
+    expect(">kkZ",U"र्झा");
+    expect(">kS",U"झै");
+    expect(">kkS",U"झौ");
+    expect(">kks",U"झो");
+    expect(">ksZ",U"र्झे");
+    expect(">khZ",U"र्झी");
+    expect(">kh",U"झी");
+    expect(">kSZ",U"र्झै");
+    expect(">kksZ",U"र्झो");
+    expect(">kkSZ",U"र्झौ");
+    expect("=ks",U"त्रे");
+    expect("=kks",U"त्रो");
+    expect("=kkS",U"त्रौ");
+    expect("=kk",U"त्रा");
+    expect("f>k",U"झि");
+    expect("f>kZ",U"र्झि");
+    expect("f=k",U"त्रि");
+    expect("/kkh",U"धी");
+    expect("mq",U"ऊ"); // m17n typewriter long independent U
+    expect("jkmqr",U"राऊत");
+    expect(",s",U"ऐ"); // m17n independent AI alias
     expect("jkmr",U"राउत");
     expect("jkmwr",U"राऊत");
     expect("jq",U"रु");

@@ -249,6 +249,13 @@ int wmain(){
         h.clear();h.store->readonly(true);check(!h.key('D'),"readonly key delegated");h.expect(L"","readonly document unchanged");h.store->readonly(false);
         h.type("fDr");h.expect(L"क्ति","real TSF conjunct replacement");
         h.clear();h.type("jkmwr");h.expect(L"राऊत","native independent long U");
+        h.clear();h.type("jkmqr");h.expect(L"राऊत","native m17n long U");
+        h.clear();check(h.key(VK_OEM_COMMA),"native independent e key");
+        h.type("s");h.expect(L"ऐ","native m17n independent ai");
+        h.clear();check(h.key(VK_OEM_PERIOD,true),"native jha key");
+        h.type("kks");h.expect(L"झो","native m17n jha vowel combo");
+        h.clear();check(h.key(VK_OEM_PLUS),"native tra key");
+        h.type("kks");h.expect(L"त्रो","native m17n tra vowel combo");
         h.clear();h.type("v");check(h.key(VK_OEM_5,true),"shift backslash consumed");
         h.type("k;");h.expect(L"अध्याय","native shift backslash dhya");
         h.clear();h.type("yM");check(h.key(VK_OEM_3,true),"explicit halant consumed");

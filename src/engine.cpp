@@ -63,7 +63,7 @@ Update Engine::feed(char key) {
     if (key == ' ' || key == '\n' || key == '\t') { flush(out.committed); out.committed.push_back(u); return finish(); }
     if (auto value = lookup(consonants,key); !value.empty()) {
         if (!(state_.dead() && state_.vowel.empty() && state_.marks.empty()) && !(state_.base.empty() && state_.vowel.empty() && state_.marks.empty())) flush(out.committed);
-        remember(); state_.base += value; state_.independent = false; return finish();
+        remember(); state_.base += value; state_.independent = false; state_.legacy_base = key == '>' || key == '='; state_.legacy_k = false; state_.half_completed = false; return finish();
     }
     if (auto value = lookup(independent,key); !value.empty()) {
         flush(out.committed); remember(); state_.base = value; state_.independent = true; return finish();
@@ -74,13 +74,17 @@ Update Engine::feed(char key) {
     }
     if (key == 'Z') {
         if (state_.independent && state_.base == U"इ" && state_.marks.empty()) { remember(); state_.base = U"ई"; }
-        else if (!state_.base.empty() && !state_.independent && !state_.reph) { remember(); state_.reph = true; }
+        else if (!state_.base.empty() && !state_.independent && !state_.reph) {
+            remember();
+            if (state_.legacy_k && state_.vowel == U"ा") state_.vowel.clear();
+            state_.legacy_k = false; state_.reph = true;
+        }
         else { flush(out.committed); remember(); state_.base = U"र्"; }
         return finish();
     }
     if (key == 'z') {
         if (!state_.base.empty() && !state_.independent && state_.vowel.empty() && state_.marks.empty()) {
-            remember(); if (!state_.dead()) state_.base += virama; state_.base += U'र';
+            remember(); if (!state_.dead()) state_.base += virama; state_.base += U'र'; state_.legacy_base = false; state_.legacy_k = false;
         } else { flush(out.committed); remember(); state_.base = U"्र"; }
         return finish();
     }
@@ -94,7 +98,7 @@ Update Engine::feed(char key) {
     }
     if (key == 'a') {
         if (state_.marks == U"ं") { remember(); state_.marks = U"ँ"; }
-        else if (state_.marks.empty()) { remember(); state_.marks = U"ं"; }
+        else if (state_.marks.empty()) { remember(); state_.marks = U"ं"; state_.legacy_k = false; }
         else { flush(out.committed); remember(); state_.marks = U"ं"; }
         return finish();
     }
@@ -118,15 +122,33 @@ Update Engine::feed(char key) {
             else if (old == U"आ" && key == 'W') combined = U'ऑ';
             else if (old == U"आ" && key == 's') combined = U'ओ';
             else if (old == U"आ" && key == 'S') combined = U'औ';
-            else if (old == U"ए" && key == 'S') combined = U'ऐ';
-            else if (old == U"उ" && key == 'w') combined = U'ऊ';
+            else if (old == U"ए" && (key == 'S' || key == 's')) combined = U'ऐ';
+            else if (old == U"उ" && (key == 'w' || key == 'q')) combined = U'ऊ';
             if (combined) { remember(); state_.base = combined; return finish(); }
+        }
+        if (state_.legacy_base && state_.marks.empty() && !state_.independent && !state_.dead()) {
+            if (state_.prefix_i && key == 'k' && state_.vowel.empty()) {
+                remember(); state_.legacy_k = true; return finish();
+            }
+            if (!state_.prefix_i && state_.vowel.empty() && key == 'k') {
+                remember(); state_.vowel = value; state_.legacy_k = true; return finish();
+            }
+            if (state_.legacy_k && state_.vowel == U"ा") {
+                remember(); state_.legacy_k = false;
+                // A second k confirms आ; another vowel makes the first k a
+                // legacy completion key, as in =ks (त्रे), =kks (त्रो).
+                if (key != 'k') state_.vowel = value;
+                return finish();
+            }
+        }
+        if (state_.half_completed && state_.vowel == U"ा" && key == 'h' && state_.marks.empty() && !state_.prefix_i) {
+            remember(); state_.vowel = value; return finish();
         }
         if (!state_.independent && state_.dead() && state_.vowel.empty() && state_.marks.empty()) {
             // Typewriter half-letter + vowel resolves the trailing virama.
             // The traditional 'k' completes the consonant without a matra.
             if (key == 'k' || !state_.prefix_i) {
-                remember(); state_.base.pop_back();
+                remember(); state_.base.pop_back(); state_.half_completed = key == 'k';
                 if (key != 'k') state_.vowel = value;
                 return finish();
             }

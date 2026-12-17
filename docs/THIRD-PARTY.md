@@ -7,3 +7,5 @@ The original composition and Windows adapter code was implemented separately rat
 Reference: https://github.com/mike-fabian/m17n-db/blob/REL-1-8-13/MIM/mr-krutidev.mim
 Windows APIs: https://learn.microsoft.com/en-us/windows/win32/tsf/text-services-framework
 Inno Setup is a build-time tool, not bundled source. Profile icon is a provisional original geometric placeholder.
+
+Source-derived compatibility fixtures in tests/m17n_compat_cases.hpp share the upstream LGPL-2.1-or-later designation and copyright attribution. See M17N-COMPATIBILITY.md for audited scope and exceptions.

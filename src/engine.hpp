@@ -34,6 +34,11 @@ private:
         bool prefix_i = false;
         bool reph = false;
         bool independent = false;
+        // Legacy Remington completion marker for झ / त्र; the first k
+        // can be a visible आ until a following key disambiguates it.
+        bool legacy_base = false;
+        bool legacy_k = false;
+        bool half_completed = false;
         bool empty() const noexcept;
         bool dead() const noexcept;
         std::u32string render() const;
@@ -47,3 +52,4 @@ private:
 };
 std::string utf8(const std::u32string& input);
 }
+

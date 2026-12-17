@@ -53,6 +53,8 @@ US ANSI physical key positions. Shift is a separate column. No AltGr required.
 
 Sequences (case indicates shift): fd = कि; fDr = क्ति; dZ = र्क; fdZ = र्कि; dz = क्र; [k = ख; n~o = द्व; n~; = द्य; aa = ँ; a~ = ः; ejkBh = मराठी; VdkVd = टकाटक; lw;Z = सूर्य.
 
-Additional sequences: jkmr = राउत; jkmwr = राऊत; yM~Mw = लड्डू; v|k; = अध्याय; }+ = ञ (Shift+] then Shift+=). The Shift+Grave (~) key adds an explicit halant; use it to join full consonants (e.g. M~M = ड्ड). A half-letter followed by a vowel sign such as Dq produces कु, not क्ु.
+Additional sequences: jkmr = राउत; jkmqr or jkmwr = राऊत; mq = ऊ; ,s = ऐ; yM~Mw = लड्डू; v|k; = अध्याय; }+ = ञ (Shift+] then Shift+=). The Shift+Grave (~) key adds an explicit halant; use it to join full consonants (e.g. M~M = ड्ड). A half-letter followed by a vowel sign such as Dq produces कु, not क्ु.
 
 In Marathi, Caps Lock on selects the Shift layer, including the top-row symbols. Caps Lock off lets you hold Shift for that layer. Use Win + Space to switch keyboards. Marathi digits are the default, and Western digits are available in Settings. Changes reload when the input method reactivates.
+
+Legacy Remington examples: >kks = झो; =kks = त्रो; f=k = त्रि. See M17N-COMPATIBILITY.md for the source comparison.
