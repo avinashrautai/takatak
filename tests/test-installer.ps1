@@ -1,4 +1,4 @@
-param([switch]$AllowMachineChanges)
+param([switch]$AllowMachineChanges, [switch]$RequireSigning, [string]$ExpectedThumbprint = '')
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 if (!$AllowMachineChanges -or $env:CI -ne 'true') {
@@ -7,7 +7,19 @@ if (!$AllowMachineChanges -or $env:CI -ne 'true') {
 $appKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{36C48572-8DA5-44D2-8AEF-AFA29A1C3E88}_is1'
 if (Test-Path "HKLM:\$appKey") { throw 'An existing installation was found; refusing to replace it.' }
 $testRoot = Join-Path $env:ProgramFiles 'Taktak-CI-Validation'
-$setup = (Resolve-Path 'dist\Vishwa-1.0.0-RC-Setup-x64.exe').Path
+$setupFile = if ($RequireSigning) { 'dist\Vishwa-1.0.0-RC-Signed-Setup-x64.exe' } else { 'dist\Vishwa-1.0.0-RC-Setup-x64.exe' }
+$setup = (Resolve-Path $setupFile).Path
+function Check-Signature([string]$File) {
+    $sig = Get-AuthenticodeSignature -LiteralPath $File
+    if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate -or $sig.SignerCertificate.Thumbprint -ne $ExpectedThumbprint) {
+        throw "Invalid or unexpected Authenticode signature: $File"
+    }
+}
+if ($RequireSigning) {
+    $ExpectedThumbprint = $ExpectedThumbprint.Replace(' ','').ToUpperInvariant()
+    if ($ExpectedThumbprint -notmatch '^[A-F0-9]{40}$') { throw 'Expected signer certificate thumbprint required.' }
+    Check-Signature $setup
+}
 $uninstall = Join-Path $testRoot 'unins000.exe'
 $clsid = '{8A7D47A5-E313-45D4-A3C8-6F1A59B6C720}'
 Write-Host "CI desktop session: $((Get-Process -Id $PID).SessionId)"
@@ -66,6 +78,11 @@ try {
     foreach ($attempt in 1..2) {
         Run-Checked $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$testRoot`"", "/LOG=`"$PWD\dist\install-$attempt.log`"")
         Check-ComRegistry $true
+        if ($RequireSigning) {
+            foreach ($pe in @('x86\TaktakTIP.dll','x64\TaktakTIP.dll','TaktakSettings.exe','unins000.exe')) {
+                Check-Signature (Join-Path $testRoot $pe)
+            }
+        }
         $metadata = Get-ItemProperty "HKLM:\$appKey"
         if ($metadata.DisplayName -ne 'Vishwa Marathi Typing Tool' -or $metadata.DisplayVersion -ne '1.0.0 RC') {
             throw 'Incorrect installer product name or candidate version.'

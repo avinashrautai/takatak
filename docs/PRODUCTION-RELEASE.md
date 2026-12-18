@@ -19,3 +19,15 @@ The current native TSF x64 installer includes x86 and x64 text service DLLs. Pre
 - https://learn.microsoft.com/azure/artifact-signing/quickstart
 
 No paid certificate purchase or Store submission is part of this candidate.
+
+## Signing implementation (candidate)
+
+For a Windows certificate provider that exposes a signing key through the current-user Windows certificate store, the build supports an explicit signed mode. This does not provision a certificate. Run after obtaining a trusted code-signing certificate, connecting its token or cloud provider, and confirming the CA's timestamp URL:
+
+```powershell
+.\build-windows.ps1 -RequireSigning -SignToolPath 'C:\path\to\signtool.exe' -SigningThumbprint '<certificate thumbprint>' -TimestampUrl 'https://<CA-approved RFC3161 endpoint>'
+```
+
+The command fails if the certificate/key is missing, or any signature/timestamp verification fails. Both DLLs and Settings EXE are signed before packaging; Inno signs Setup and the uninstaller. Hashes cover the final installer. A separate signed Windows acceptance run must verify installed binaries and uninstaller. Cloud services that do not expose a Windows certificate-store key require a provider-specific workflow. No credentials are placed in the repository.
+
+Unsigned CI packages remain internal artifacts; automated publication of unsigned packages is disabled on this candidate branch. For signed installation tests, use the existing disposable Windows CI harness with `-AllowMachineChanges -RequireSigning -ExpectedThumbprint <thumbprint>`.

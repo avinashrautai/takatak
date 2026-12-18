@@ -18,6 +18,19 @@ jobs:
             choco install innosetup --version=6.4.3 --no-progress -y
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' }
           }
+      - name: Reject signed build without certificate configuration
+        shell: powershell
+        run: |
+          $oldPreference = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-windows.ps1 -RequireSigning 2>&1
+          $code = $LASTEXITCODE
+          $ErrorActionPreference = $oldPreference
+          if ($code -eq 0 -or (($output | Out-String) -notmatch 'Specify the Windows SDK signtool.exe')) {
+            throw 'Signing gate did not fail as expected.'
+          }
+          Write-Host 'Missing certificate configuration correctly rejected.'
+          $global:LASTEXITCODE = 0
       - name: Compile x64 and x86, test and package unsigned installer
         shell: powershell
         run: .\build-windows.ps1
@@ -73,31 +86,3 @@ jobs:
             dist/*.log
             build/**/Testing/Temporary/*.log
           if-no-files-found: ignore
-  publish:
-    name: Publish installer to GitHub Releases
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Vishwa-Windows-x64-Setup
-          path: release
-      - name: Verify installer checksum and publish prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd release
-          sha256sum -c SHA256SUMS.txt
-          tag="v1.0.0-rc.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" \
-            Vishwa-1.0.0-RC-Setup-x64.exe Vishwa-1.0.0-RC-Source.zip SHA256SUMS.txt VALIDATION.txt \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "Vishwa Marathi Typing Tool 1.0.0 - candidate ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
-            --notes "Unsigned test installer including x86/x64 native TSF DLLs. Automated installation, real TSF document typing, reinstallation and clean uninstallation passed on Windows Server 2022. Windows 10 real-app acceptance and signing remain pending. Store name reservation and trademark clearance pending. See VALIDATION.txt and SHA256SUMS.txt; matching source is included."
