@@ -109,8 +109,17 @@ try {
             }
         }
         if ($failures.Count) { throw ($failures -join "`n") }
-        foreach ($file in @('docs\Keyboard-Layout.html','docs\LGPL-2.1.txt','source\Vishwa-1.0.0-RC-Source.zip')) {
+        foreach ($file in @('docs\Keyboard-Layout.html','docs\KEYMAP.md','docs\LGPL-2.1.txt','docs\LICENSE','docs\LICENSE-NOTICE.md','docs\PRIVACY.md','docs\CODE-SIGNING-POLICY.md','source\Vishwa-1.0.0-RC-Source.zip')) {
             if (!(Test-Path (Join-Path $testRoot $file))) { throw "Installed file missing: $file" }
+        }
+        $installedGuide = Join-Path $testRoot 'docs\Keyboard-Layout.html'
+        if ((Get-FileHash $installedGuide).Hash -ne (Get-FileHash 'docs\Keyboard-Layout.html').Hash) {
+            throw 'Installed guide differs from the reviewed source.'
+        }
+        $guide = Get-Content -LiteralPath $installedGuide -Raw -Encoding UTF8
+        if (([regex]::Matches($guide, 'class="keycap"')).Count -ne 47) { throw 'Keyboard guide must contain all 47 physical keys.' }
+        foreach ($required in @('Noto+Sans+Devanagari','Noto+Serif+Devanagari','font-list/nirmala-ui','yMMw','jkmwr','dSj~;k','Win + Space')) {
+            if (!$guide.Contains($required)) { throw "Missing guide entry: $required" }
         }
     }
 } finally {
