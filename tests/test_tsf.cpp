@@ -1,4 +1,10 @@
 #include "common.hpp"
+#include "../src/physical_keys.hpp"
+#include "m17n_cases.hpp"
+#include <psapi.h>
+#include <vector>
+#include <numeric>
+#include <iomanip>
 #include <textstor.h>
 #include <olectl.h>
 #include <algorithm>
@@ -192,14 +198,13 @@ public:
     }
     void type(const std::string& input){for(char c:input){
         if(c==' '){check(!key(VK_SPACE),"space delegated to host");auto end=static_cast<LONG>(store->text().size());store->replace(end,end,L" ");continue;}
-        bool shift=c>='A'&&c<='Z';unsigned vk=shift?c:static_cast<unsigned char>(c>='a'&&c<='z'?c-'a'+'A':c);
-        if(c==';'||c==':'){vk=VK_OEM_1;shift=c==':';}
-        if(c=='}'){vk=VK_OEM_6;shift=true;}
-        if(c==',')vk=VK_OEM_COMMA;
-        if(c=='>'){vk=VK_OEM_PERIOD;shift=true;}
-        if(c=='=')vk=VK_OEM_PLUS;
-        if(c=='~'){vk=VK_OEM_3;shift=true;}
-        if(c=='\\'||c=='|'){vk=VK_OEM_5;shift=c=='|';}
+        unsigned vk=0;bool shift=false;
+        for(unsigned candidate=1;candidate<256&&!vk;++candidate){
+            for(bool shifted:{false,true}){
+                if(taktak::keys::from_vk(candidate,shifted)==c){vk=candidate;shift=shifted;break;}
+            }
+        }
+        check(vk!=0,"fixture uses a supported physical key");
         const bool eaten=key(vk,shift);
         if(!eaten){
             CLSID foreground{};const HRESULT foreground_hr=keys_->GetForeground(&foreground);wchar_t id[40]{};StringFromGUID2(foreground,id,40);
@@ -213,11 +218,22 @@ public:
     void expect(const wchar_t* value,const char* name){check(store->text()==value,name);}
     void clear(){key(VK_SPACE);store->replace(0,static_cast<LONG>(store->text().size()),L"");pump();}
 };
+struct Memory { unsigned long long private_bytes, working_set; };
+Memory memory(){
+    PROCESS_MEMORY_COUNTERS_EX m{};m.cb=sizeof(m);
+    check(GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m),sizeof(m))!=0,"process memory counters");
+    return {static_cast<unsigned long long>(m.PrivateUsage),static_cast<unsigned long long>(m.WorkingSetSize)};
+}
+void report_memory(const char* phase, Memory m) {
+    std::cout<<"AUDIT_MEMORY "<<phase<<" private_bytes="<<m.private_bytes<<" working_set_bytes="<<m.working_set<<'\n';
+}
 }
 int wmain(){
+    report_memory("before_COM",memory());
     good(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED),"initialize COM");
     {
         Harness h;
+        report_memory("active_TSF",memory());
         h.type("ejkBh 1234");h.expect(L"मराठी १२३४","native Marathi typing and numerals");
         h.clear();h.type("yMMw jkmwr");h.expect(L"लड्डू राऊत","reported word regressions");
         h.clear();h.type("dSj~;k lkj~;k nj~;k rj~gk dk;Z vkgsr vkgksr");
@@ -281,7 +297,57 @@ int wmain(){
                  <<std::chrono::duration<double,std::micro>(elapsed).count()/(pairs*2)
                  <<" us/key mean in the Windows test host\n";
         std::cout<<h.store->writes()-writes_before<<" host text writes for "<<pairs*2<<" TSF keys\n";
+        // Compare the installed Windows service against the pinned independent
+        // m17n regression expectations (not against its own current outputs).
+        size_t fixture_count=0;
+        for(const auto& item:m17n_cases){
+            h.clear();h.type(std::string(item.keys));
+            std::wstring expected_result(item.expected.begin(),item.expected.end());
+            if(h.store->text()!=expected_result)std::cerr<<"Fixture mismatch: "<<item.keys<<'\n';
+            check(h.store->text()==expected_result,"installed m17n fixture");
+            ++fixture_count;
+        }
+        std::cout<<"AUDIT_FIXTURES "<<fixture_count<<" installed Unicode mappings passed\n";
+        // All shifted physical positions also work through Caps Lock.
+        size_t caps_count=0;
+        for(unsigned vk=1;vk<256;++vk){
+            const char shifted=taktak::keys::from_vk(vk,true);
+            if(!shifted)continue;
+            h.clear();check(h.key(vk,true),"Shift key consumed");
+            const auto expected_caps=h.store->text();
+            h.clear();check(h.key(vk,false,false,true),"Caps key consumed");
+            check(h.store->text()==expected_caps,"Caps and Shift equivalent");
+            ++caps_count;
+        }
+        std::cout<<"AUDIT_CAPS "<<caps_count<<" physical positions passed\n";
+        // Keep the document bounded, so accumulated host text does not dominate
+        // retained process memory. Measure both private commit and working set.
+        constexpr int batches=10,repetitions=1000;
+        std::vector<double> samples;samples.reserve(batches*repetitions*2);
+        h.clear();h.type("de");h.clear();
+        report_memory("warmed",memory());
+        for(int batch=0;batch<batches;++batch){
+            for(int i=0;i<repetitions;++i){
+                for(unsigned vk:{static_cast<unsigned>('D'),static_cast<unsigned>('E')}){
+                    const auto t=std::chrono::steady_clock::now();
+                    const bool eaten=h.key(vk);
+                    samples.push_back(std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-t).count());
+                    check(eaten,"stress key consumed");
+                }
+            }
+            check(h.store->text()==expected,"stress text loss or order");
+            h.clear();
+            report_memory(("batch_"+std::to_string(batch+1)).c_str(),memory());
+        }
+        std::sort(samples.begin(),samples.end());
+        const auto percentile=[&](size_t p){return samples[(samples.size()-1)*p/100];};
+        std::cout<<std::fixed<<std::setprecision(3)<<"AUDIT_LATENCY keys="<<samples.size()
+                 <<" mean_us="<<std::accumulate(samples.begin(),samples.end(),0.0)/samples.size()
+                 <<" p50_us="<<percentile(50)<<" p95_us="<<percentile(95)
+                 <<" p99_us="<<percentile(99)<<" max_us="<<samples.back()<<'\n';
+        report_memory("final",memory());
+
     }
-    CoUninitialize();std::cout<<checks<<" real Windows TSF document checks passed\n";
+    CoUninitialize();report_memory("after_deactivation",memory());std::cout<<checks<<" real Windows TSF document checks passed\n";
     return 0;
 }

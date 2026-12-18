@@ -45,7 +45,7 @@ if(WIN32)
   add_test(NAME com_smoke COMMAND taktak_com_tests $<TARGET_FILE:TaktakTIP>)
   add_executable(taktak_tsf_tests tests/test_tsf.cpp)
   target_include_directories(taktak_tsf_tests PRIVATE windows)
-  target_link_libraries(taktak_tsf_tests PRIVATE ole32 oleaut32 uuid user32)
+  target_link_libraries(taktak_tsf_tests PRIVATE ole32 oleaut32 uuid user32 psapi)
   add_dependencies(taktak_tsf_tests TaktakTIP)
   # The installed-service TSF test runs from tests/test-installer.ps1, after setup.
 endif()
