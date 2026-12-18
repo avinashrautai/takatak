@@ -106,10 +106,10 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
     DWORD threadCookie_=TF_INVALID_COOKIE, editCookie_=TF_INVALID_COOKIE;
     bool advised_=false, active_=false, changing_=false;
     std::array<bool,256> eaten_{};
-    Engine engine_;
+    Engine engine_, staging_;
     Digits digits_=Digits::Marathi;
     struct ChangeGuard {bool& flag;bool prev;explicit ChangeGuard(bool& f):flag(f),prev(f){flag=true;}~ChangeGuard(){flag=prev;}};
-    void reset_engine() noexcept {engine_=Engine{};engine_.set_digits(digits_);}
+    void reset_engine() noexcept {engine_.cancel();staging_.cancel();engine_.set_digits(digits_);}
     void unadvise_edit() noexcept {
         DWORD cookie=std::exchange(editCookie_,TF_INVALID_COOKIE);
         if(context_&&cookie!=TF_INVALID_COOKIE){ComPtr<ITfSource> s;if(SUCCEEDED(context_.As(&s)))s->UnadviseSink(cookie);}
@@ -143,9 +143,14 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
         if(FAILED(sel->CompareStart(ec,r.Get(),TF_ANCHOR_END,&a))||a!=0||
            FAILED(sel->CompareEnd(ec,r.Get(),TF_ANCHOR_END,&b))||b!=0)return false;
         auto expected=wide(engine_.preedit());
-        std::wstring actual(expected.size()+1,L'\0');ULONG n=0;
-        if(FAILED(r->GetText(ec,0,actual.data(),static_cast<ULONG>(actual.size()),&n)))return false;
-        return n==expected.size()&&actual.compare(0,n,expected)==0;
+        std::array<wchar_t, 32> local{};
+        std::wstring overflow;
+        const auto capacity=expected.size()+1;
+        wchar_t* actual=local.data();
+        if(capacity>local.size()){overflow.resize(capacity);actual=overflow.data();}
+        ULONG n=0;
+        if(FAILED(r->GetText(ec,0,actual,static_cast<ULONG>(capacity),&n)))return false;
+        return n==expected.size()&&expected.compare(0,n,actual,n)==0;
     }
     HRESULT move_caret(ITfContext* ctx,TfEditCookie ec,ITfRange* r) noexcept {
         ComPtr<ITfRange> caret;HRESULT hr=r->Clone(caret.GetAddressOf());if(FAILED(hr))return hr;
@@ -154,6 +159,7 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
         return ctx->SetSelection(ec,1,&s);
     }
     HRESULT apply(ITfContext* ctx,TfEditCookie ec,keys::Key key,bool& consumed){
+        if(changing_)return S_FALSE; // Never reenter the shared staging transaction.
         ChangeGuard guard(changing_);
         if(!writable(ctx)){if(composition_)end_here(ec);return S_FALSE;}
         ComPtr<ITfRange> sel;HRESULT hr=selection(ctx,ec,sel);if(FAILED(hr))return hr;
@@ -164,7 +170,11 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
             hr=end_here(ec);if(FAILED(hr))return hr;
             if(key.kind==keys::Kind::Backspace||key.kind==keys::Kind::Escape)return S_FALSE;
         }
-        Engine next=engine_;Update u;
+        // Reuse the staging engine's vector capacity instead of allocating
+        // and destroying an undo vector for each key. Keep the live state
+        // untouched until the host document edit succeeds.
+        struct ClearStaging { Engine& value; ~ClearStaging(){value.cancel();} } clear{staging_};
+        auto& next=staging_;next=engine_;Update u;
         switch(key.kind){
           case keys::Kind::Text:u=next.feed(key.value);break;
           case keys::Kind::Numpad:u=next.feed_numpad(key.value);break;
@@ -211,7 +221,7 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
             if(FAILED(hr)||moved!=static_cast<LONG>(prefix.size())||FAILED(composition_->ShiftStart(ec,r.Get()))){end_here(ec);return S_OK;}
         }
         if(FAILED(move_caret(ctx,ec,r.Get()))){end_here(ec);return S_OK;}
-        engine_=std::move(next);return S_OK;
+        std::swap(engine_,staging_);return S_OK;
     }
     bool handles_key(ITfContext* ctx,keys::Key key) noexcept {
         if(!ctx)return false;

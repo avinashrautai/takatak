@@ -23,7 +23,7 @@ public:
     Update feed_numpad(char key);
     Update backspace();
     Update commit();
-    Update cancel();
+    Update cancel() noexcept;
     Update set_mode(Mode value);
     void set_digits(Digits value) noexcept { digits_ = value; }
     Mode mode() const noexcept { return mode_; }
@@ -34,6 +34,8 @@ private:
         bool prefix_i = false;
         bool reph = false;
         bool independent = false;
+        bool extra_legacy_k = false;
+        char last_key = 0; // Part of the per-keystroke undo snapshot.
         bool empty() const noexcept;
         bool dead() const noexcept;
         std::u32string render() const;

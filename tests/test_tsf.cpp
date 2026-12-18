@@ -190,7 +190,13 @@ public:
     void type(const std::string& input){for(char c:input){
         if(c==' '){check(!key(VK_SPACE),"space delegated to host");auto end=static_cast<LONG>(store->text().size());store->replace(end,end,L" ");continue;}
         bool shift=c>='A'&&c<='Z';unsigned vk=shift?c:static_cast<unsigned char>(c>='a'&&c<='z'?c-'a'+'A':c);
-        if(c==';')vk=VK_OEM_1;
+        if(c==';'||c==':'){vk=VK_OEM_1;shift=c==':';}
+        if(c=='}'){vk=VK_OEM_6;shift=true;}
+        if(c==',')vk=VK_OEM_COMMA;
+        if(c=='>'){vk=VK_OEM_PERIOD;shift=true;}
+        if(c=='=')vk=VK_OEM_PLUS;
+        if(c=='~'){vk=VK_OEM_3;shift=true;}
+        if(c=='\\'||c=='|'){vk=VK_OEM_5;shift=c=='|';}
         const bool eaten=key(vk,shift);
         if(!eaten){
             CLSID foreground{};const HRESULT foreground_hr=keys_->GetForeground(&foreground);wchar_t id[40]{};StringFromGUID2(foreground,id,40);
@@ -210,6 +216,23 @@ int wmain(){
     {
         Harness h;
         h.type("ejkBh 1234");h.expect(L"मराठी १२३४","native Marathi typing and numerals");
+        h.clear();h.type("yMMw jkmwr");h.expect(L"लड्डू राऊत","reported word regressions");
+        h.clear();h.type("jkmqr ,s >kks =ks f>k f=k");h.expect(L"राऊत ऐ झो त्रे झि त्रि","Godrej compatibility aliases");
+        h.clear();h.type("} : f} ~} ~:k ok~:;kpk");h.expect(L"द्व रू द्वि ङ ऱ वाऱ्याचा","approved direct mapping and displaced letter aliases");
+        h.clear();
+        check(h.key(VK_OEM_6,false,false,true),"Caps dva");h.expect(L"द्व","native Caps dva");
+        h.clear();
+        check(h.key(VK_OEM_1,false,false,true),"Caps ruu");h.expect(L"रू","native Caps ruu");
+        h.clear();h.type("MMw");h.expect(L"ड्डू","native dda conjunct");
+        check(h.key(VK_BACK),"undo long vowel");h.expect(L"ड्ड","native dda undo vowel");
+        check(h.key(VK_BACK),"undo second dda");h.expect(L"ड","native dda undo joining");
+        h.clear();h.type("d\\| ~| d~|");h.expect(L"क?| ञ क्ञ","native punctuation and nya alias");
+        h.clear();
+        check(h.key('M',false,false,true),"Caps dda first");
+        check(h.key('M',false,false,true),"Caps dda second");
+        h.expect(L"ड्ड","native Caps dda conjunct");
+        check(h.key(VK_OEM_5,false,false,true),"Caps pipe");
+        h.expect(L"ड्ड|","native Caps literal pipe");
         h.clear();h.type("fdZ");h.expect(L"र्कि","native reph and prefix i");
         check(h.key(VK_BACK),"composition backspace consumed");h.expect(L"कि","native backspace restores previous composition");
         check(h.key(VK_ESCAPE),"composition Escape consumed");h.expect(L"","native Escape cancels only preedit");

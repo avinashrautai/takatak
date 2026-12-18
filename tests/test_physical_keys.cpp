@@ -34,6 +34,34 @@ int main(){
     check(classify(0x41,0x011e0000,false,false,false).kind==Kind::Pass,"extended scan pass");
     check(classify(0x41,0x007f0000,false,false,false).kind==Kind::Pass,"unknown scan pass");
     for(auto vk:{0x6a,0x6b,0x6d,0x6e,0x6f})check(classify(vk,0,false,false,false).kind==Kind::Numpad,"numpad operator");
+    for(bool caps:{false,true}){
+        taktak::Engine doubled;
+        const auto m=classify(0x4d,0x00320000,!caps,false,caps);
+        check(m.kind==Kind::Text&&m.value=='M',"Shift/Caps dda identity");
+        doubled.feed(m.value); doubled.feed(m.value);
+        check(doubled.commit().committed==U"ड्ड","Shift/Caps dda conjunct");
+        const auto pipe=classify(0xdc,0x002b0000,!caps,false,caps);
+        check(pipe.kind==Kind::Text&&pipe.value=='|',"Shift/Caps pipe identity");
+        check(doubled.feed(pipe.value).committed==U"|","Shift/Caps literal pipe");
+        const auto tilde=classify(0xc0,0x00290000,!caps,false,caps);
+        doubled.feed(tilde.value);
+        check(doubled.feed(pipe.value).preedit==U"ञ","Shift/Caps nya sequence");
+        const auto dva=classify(0xdd,0x001b0000,!caps,false,caps);
+        const auto ruu=classify(0xba,0x00270000,!caps,false,caps);
+        check(dva.kind==Kind::Text&&dva.value=='}',"Shift/Caps dva identity");
+        check(ruu.kind==Kind::Text&&ruu.value==':',"Shift/Caps ruu identity");
+        doubled.cancel();
+        check(doubled.feed(dva.value).preedit==U"द्व","Shift/Caps dva");
+        doubled.cancel();
+        check(doubled.feed(ruu.value).preedit==U"रू","Shift/Caps ruu");
+        doubled.cancel();doubled.feed(tilde.value);
+        check(doubled.feed(dva.value).preedit==U"ङ","Shift/Caps nga alias");
+        doubled.cancel();doubled.feed(tilde.value);
+        check(doubled.feed(ruu.value).preedit==U"ऱ्","Shift/Caps eyelash-ra alias");
+    }
+    const auto question=classify(0xdc,0x002b0000,false,false,false);
+    taktak::Engine punctuation;
+    check(question.kind==Kind::Text&&punctuation.feed(question.value).committed==U"?","normal backslash question");
     taktak::Engine engine;std::u32string committed,preedit;
     for(char k:std::string("fdZ lw;Z ejkBh 1234")){
         auto u=engine.feed(k);committed+=u.committed;preedit=u.preedit;
