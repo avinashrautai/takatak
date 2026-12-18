@@ -28,11 +28,13 @@ class Store final:public ITextStoreACP {
     LONG start_=0,end_=0;
     bool read_only_=false;
     std::wstring text_;
+    size_t writes_=0;
     HWND window_=nullptr;
     bool valid(LONG a,LONG b)const{return a>=0&&a<=b&&static_cast<size_t>(b)<=text_.size();}
 public:
     explicit Store(HWND window):window_(window){}
     const std::wstring& text()const{return text_;}
+    size_t writes()const{return writes_;}
     void caret(LONG at){
         check(valid(at,at),"host caret in document");start_=end_=at;
         if(sink_)good(sink_->OnSelectionChange(),"notify host caret change");
@@ -93,6 +95,7 @@ public:
     HRESULT STDMETHODCALLTYPE SetText(DWORD,LONG a,LONG b,const WCHAR* value,ULONG count,TS_TEXTCHANGE* change)override{
         if((lock_&TS_LF_READWRITE)!=TS_LF_READWRITE)return TS_E_NOLOCK;if(read_only_)return TS_E_READONLY;
         if(!change||(!value&&count))return E_POINTER;if(!valid(a,b))return TS_E_INVALIDPOS;
+        ++writes_;
         text_.replace(static_cast<size_t>(a),static_cast<size_t>(b-a),value?value:L"",count);
         *change={a,b,a+static_cast<LONG>(count)};start_=end_=change->acpNewEnd;return S_OK;
     }
@@ -223,6 +226,19 @@ int wmain(){
         check(h.key(VK_OEM_6,false,false,true),"Caps dva");h.expect(L"द्व","native Caps dva");
         h.clear();
         check(h.key(VK_OEM_1,false,false,true),"Caps ruu");h.expect(L"रू","native Caps ruu");
+        // A redundant k must update the undo stack but not rewrite the host.
+        h.clear();h.type(">k");h.expect(L"झा","legacy jha preedit");
+        const auto before_noop=h.store->writes();
+        h.type("k");h.expect(L"झा","redundant k leaves document unchanged");
+        check(h.store->writes()==before_noop,"no-op key must not replace text");
+        check(h.key(VK_BACK),"undo redundant k");
+        h.expect(L"झा","undo redundant k stays visible");
+        check(h.store->writes()==before_noop,"no-op backspace must not replace text");
+        h.type("Z");h.expect(L"र्झ","no-op undo restores legacy state");
+        h.clear();h.type("f>");h.expect(L"झि","prefix-i preview");
+        const auto before_i=h.store->writes();
+        h.type("k");h.expect(L"झि","redundant k after prefix-i");
+        check(h.store->writes()==before_i,"prefix-i no-op skips host write");
         h.clear();h.type("MMw");h.expect(L"ड्डू","native dda conjunct");
         check(h.key(VK_BACK),"undo long vowel");h.expect(L"ड्ड","native dda undo vowel");
         check(h.key(VK_BACK),"undo second dda");h.expect(L"ड","native dda undo joining");
@@ -254,6 +270,7 @@ int wmain(){
         constexpr int pairs=1000;
         std::wstring expected;
         for(int i=0;i<pairs;++i)expected+=L"कम";
+        const auto writes_before=h.store->writes();
         const auto start=std::chrono::steady_clock::now();
         for(int i=0;i<pairs;++i)h.type("de");
         const auto elapsed=std::chrono::steady_clock::now()-start;
@@ -261,6 +278,7 @@ int wmain(){
         std::cout<<pairs*2<<" TSF keys: "
                  <<std::chrono::duration<double,std::micro>(elapsed).count()/(pairs*2)
                  <<" us/key mean in the Windows test host\n";
+        std::cout<<h.store->writes()-writes_before<<" host text writes for "<<pairs*2<<" TSF keys\n";
     }
     CoUninitialize();std::cout<<checks<<" real Windows TSF document checks passed\n";
     return 0;

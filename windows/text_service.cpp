@@ -107,9 +107,10 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
     bool advised_=false, active_=false, changing_=false;
     std::array<bool,256> eaten_{};
     Engine engine_, staging_;
+    std::wstring rendered_; // Last successfully applied preedit, not committed text.
     Digits digits_=Digits::Marathi;
     struct ChangeGuard {bool& flag;bool prev;explicit ChangeGuard(bool& f):flag(f),prev(f){flag=true;}~ChangeGuard(){flag=prev;}};
-    void reset_engine() noexcept {engine_.cancel();staging_.cancel();engine_.set_digits(digits_);}
+    void reset_engine() noexcept {engine_.cancel();staging_.cancel();rendered_.clear();engine_.set_digits(digits_);}
     void unadvise_edit() noexcept {
         DWORD cookie=std::exchange(editCookie_,TF_INVALID_COOKIE);
         if(context_&&cookie!=TF_INVALID_COOKIE){ComPtr<ITfSource> s;if(SUCCEEDED(context_.As(&s)))s->UnadviseSink(cookie);}
@@ -142,7 +143,7 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
         LONG a=1,b=1;
         if(FAILED(sel->CompareStart(ec,r.Get(),TF_ANCHOR_END,&a))||a!=0||
            FAILED(sel->CompareEnd(ec,r.Get(),TF_ANCHOR_END,&b))||b!=0)return false;
-        auto expected=wide(engine_.preedit());
+        const auto& expected=rendered_;
         std::array<wchar_t, 32> local{};
         std::wstring overflow;
         const auto capacity=expected.size()+1;
@@ -183,9 +184,24 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
           default:return S_FALSE;
         }
         if(!u.handled)return S_FALSE;
-        const auto prefix=wide(u.committed),pending=wide(u.preedit),all=prefix+pending;
+        const auto prefix=wide(u.committed);
+        auto pending=wide(u.preedit);
+        // The document and caret have already been checked in this edit lock.
+        // Some key sequences change only undo/engine state, not visible text.
+        // Avoid rewriting the composition or moving its caret in that case.
+        if(composition_&&prefix.empty()&&!pending.empty()&&pending==rendered_){
+            std::swap(engine_,staging_);consumed=true;return S_OK;
+        }
+        // Avoid a third string allocation/copy for the common prefix-empty case.
+        std::wstring joined;
+        const std::wstring* all=&pending;
+        if(!prefix.empty()){
+            if(pending.empty())all=&prefix;
+            else{joined=prefix+pending;all=&joined;}
+        }
+        const bool existing=static_cast<bool>(composition_);
         if(composition_){
-            hr=r->SetText(ec,0,all.c_str(),static_cast<LONG>(all.size()));
+            hr=r->SetText(ec,0,all->c_str(),static_cast<LONG>(all->size()));
             if(FAILED(hr))return hr;
             consumed=true;
         }else{
@@ -193,8 +209,8 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
             ComPtr<ITfInsertAtSelection> insert;
             hr=ctx->QueryInterface(IID_PPV_ARGS(insert.GetAddressOf()));if(FAILED(hr))return hr;
             if(pending.empty()){
-                if(all.empty())return S_FALSE;
-                hr=insert->InsertTextAtSelection(ec,0,all.c_str(),static_cast<LONG>(all.size()),r.GetAddressOf());
+                if(all->empty())return S_FALSE;
+                hr=insert->InsertTextAtSelection(ec,0,all->c_str(),static_cast<LONG>(all->size()),r.GetAddressOf());
                 if(FAILED(hr))return hr;
                 consumed=true;reset_engine();if(r)move_caret(ctx,ec,r.Get());return S_OK;
             }
@@ -206,13 +222,17 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
             hr=c->StartComposition(ec,r.Get(),static_cast<ITfCompositionSink*>(this),started.GetAddressOf());
             if(FAILED(hr)||!started)return FAILED(hr)?hr:E_FAIL;
             context_=ctx;composition_=started;advise_edit();
-            hr=r->SetText(ec,0,all.c_str(),static_cast<LONG>(all.size()));
+            hr=r->SetText(ec,0,all->c_str(),static_cast<LONG>(all->size()));
             if(FAILED(hr)){end_here(ec);return hr;}
             consumed=true;
         }
         if(!composition_){reset_engine();return S_OK;}
-        r.Reset();hr=composition_->GetRange(r.GetAddressOf());
-        if(FAILED(hr)||!r){end_here(ec);return S_OK;}
+        // SetText tracks the anchors of the existing range. StartComposition,
+        // however, may establish different anchors; retrieve its range once.
+        if(!existing){
+            r.Reset();hr=composition_->GetRange(r.GetAddressOf());
+            if(FAILED(hr)||!r){end_here(ec);return S_OK;}
+        }
         if(pending.empty()){
             move_caret(ctx,ec,r.Get());end_here(ec);return S_OK;
         }
@@ -221,7 +241,7 @@ class Service final:public ITfTextInputProcessorEx,public ITfKeyEventSink,
             if(FAILED(hr)||moved!=static_cast<LONG>(prefix.size())||FAILED(composition_->ShiftStart(ec,r.Get()))){end_here(ec);return S_OK;}
         }
         if(FAILED(move_caret(ctx,ec,r.Get()))){end_here(ec);return S_OK;}
-        std::swap(engine_,staging_);return S_OK;
+        std::swap(engine_,staging_);rendered_=std::move(pending);return S_OK;
     }
     bool handles_key(ITfContext* ctx,keys::Key key) noexcept {
         if(!ctx)return false;
