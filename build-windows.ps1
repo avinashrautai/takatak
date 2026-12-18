@@ -45,7 +45,7 @@ New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
 if (Test-Path '.git') {
     Invoke-Checked 'git' @('archive','--format=zip','--output=dist/Vishwa-1.0.0-RC-Source.zip','HEAD')
 } else {
-    Compress-Archive -Path @('src','windows','tests','docs','installer','CMakeLists.txt','build-windows.ps1','README.md') -DestinationPath 'dist\Vishwa-1.0.0-RC-Source.zip' -Force
+    Compress-Archive -Path @('src','windows','tests','docs','installer','CMakeLists.txt','build-windows.ps1','README.md','LICENSE','LICENSE-NOTICE.md','scripts') -DestinationPath 'dist\Vishwa-1.0.0-RC-Source.zip' -Force
 }
 $setup = if ($RequireSigning) { 'dist\Vishwa-1.0.0-RC-Signed-Setup-x64.exe' } else { 'dist\Vishwa-1.0.0-RC-Setup-x64.exe' }
 if (Test-Path -LiteralPath $setup) { Remove-Item -LiteralPath $setup -Force }

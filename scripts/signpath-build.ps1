@@ -55,7 +55,7 @@ switch ($Stage) {
         Copy-Item -LiteralPath $uninstaller.FullName -Destination (Join-Path $stageDir 'uninstaller.exe')
         foreach ($file in Get-ChildItem -LiteralPath $stageDir -File) {
             $ver = $file.VersionInfo
-            if ($ver.ProductName -ne 'Vishwa Marathi Typing Tool' -or $ver.ProductVersion -ne '1.0.0.0') { throw "Product metadata mismatch: $($file.Name): $($ver.ProductName) $($ver.ProductVersion)" }
+            if ($ver.ProductName.Trim() -ne 'Vishwa Marathi Typing Tool' -or $ver.ProductVersion.Trim() -ne '1.0.0.0') { throw "Product metadata mismatch: $($file.Name): $($ver.ProductName) $($ver.ProductVersion)" }
             Write-Host "$($file.Name) $($ver.ProductName) $($ver.ProductVersion)"
         }
         Write-Host 'Prepared four unsigned PE inputs for the first approved SignPath request.'

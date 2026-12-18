@@ -52,6 +52,8 @@ Source: "..\docs\WINDOWS-TESTS.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\THIRD-PARTY.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\LGPL-2.1.txt"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "..\LICENSE-NOTICE.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\PRIVACY.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\CODE-SIGNING-POLICY.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\Keyboard-Layout.html"; DestDir: "{app}\docs"; Flags: ignoreversion

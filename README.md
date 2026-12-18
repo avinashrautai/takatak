@@ -4,6 +4,10 @@ Release candidate **1.0.0 RC**, under the chosen working product name Vishwa Mar
 
 Native C++17 TSF text service for Windows x64, including x86 and x64 DLLs for both application architectures. The traditional Godrej/Remington-based physical layout supports Unicode composition, Devanagari or Western numerals, and a Shift layer that can be held with Caps Lock. Offline; no hooks, network, accounts, typed-text logging or separate resident service.
 
+## License
+
+Vishwa is free and open-source software under [GNU LGPL-2.1-or-later](LICENSE). See the [license notice](LICENSE-NOTICE.md) and [third-party attributions](docs/THIRD-PARTY.md). The matching source archive is included with the installer.
+
 ## Download
 
 [Download the installer from GitHub Releases](https://github.com/avinashrautai/takatak/releases). The existing test releases remain available; this branch produces the unsigned `Vishwa-1.0.0-RC-Setup-x64.exe` CI artifact, not a published release. The matching source ZIP, SHA256SUMS.txt and VALIDATION.txt accompany it. [Build history](https://github.com/avinashrautai/takatak/actions/workflows/windows-ime.yml).
