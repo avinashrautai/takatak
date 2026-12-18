@@ -15,6 +15,8 @@ The test text store has no graphical editor. These checks do not establish actua
 
 ## Windows 10 acceptance — pending user test
 
+Before release, type `dSj~;k lkj~;k nj~;k rj~gk dk;Z vkgsr vkgksr` in Notepad and Word with Nirmala UI or Mangal: **कैऱ्या साऱ्या दऱ्या तऱ्हा कार्य आहेत आहोत**. Verify no dotted circles with the stock font; report separately for experimental fonts. Confirm normal sustained typing, backspace, Win+Space, Caps Lock and fresh install/upgrade/uninstall.
+
 Record OS build, installer SHA256, version and app used. Keep English input available.
 
 1. Install normally, select the Marathi typewriter profile with Win+Space, Caps Lock OFF. In Notepad type `ejkBh 1234` -> **मराठी १२३४**; `fdZ` -> **र्कि**; `fDr` -> **क्ति**; `lw;Z` -> **सूर्य**.

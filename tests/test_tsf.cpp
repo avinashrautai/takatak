@@ -220,6 +220,8 @@ int wmain(){
         Harness h;
         h.type("ejkBh 1234");h.expect(L"मराठी १२३४","native Marathi typing and numerals");
         h.clear();h.type("yMMw jkmwr");h.expect(L"लड्डू राऊत","reported word regressions");
+        h.clear();h.type("dSj~;k lkj~;k nj~;k rj~gk dk;Z vkgsr vkgksr");
+        h.expect(L"कैऱ्या साऱ्या दऱ्या तऱ्हा कार्य आहेत आहोत","Marathi eyelash ra and ordinary reph, vowel regression");
         h.clear();h.type("jkmqr ,s >kks =ks f>k f=k");h.expect(L"राऊत ऐ झो त्रे झि त्रि","Godrej compatibility aliases");
         h.clear();h.type("} : f} ~} ~:k ok~:;kpk");h.expect(L"द्व रू द्वि ङ ऱ वाऱ्याचा","approved direct mapping and displaced letter aliases");
         h.clear();

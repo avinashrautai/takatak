@@ -58,6 +58,21 @@ int main() {
     // Reported typing regressions: 2026-12-17.
     expect("MM",U"ड्ड");
     expect("yMMw",U"लड्डू");
+    // Explicit ra+halant before ya/ha selects Marathi eyelash ra.
+    expect("dSj~;k",U"कैऱ्या");
+    expect("lkj~;k",U"साऱ्या");
+    expect("nj~;k",U"दऱ्या");
+    expect("rj~gk",U"तऱ्हा");
+    expect("dk;Z",U"कार्य");
+    expect("dS~:;k",U"कैऱ्या");
+    expect("vkgsr",U"आहेत");
+    expect("vkgksr",U"आहोत");
+    Engine eyelash;
+    eyelash.feed('j'); eyelash.feed('~');
+    check(eyelash.feed(';').preedit==U"ऱ्य","eyelash ra before ya");
+    check(eyelash.backspace().preedit==U"र्","undo eyelash ya restores ordinary half ra");
+    check(eyelash.feed('g').preedit==U"ऱ्ह","eyelash ha after undo");
+
     expect("yM~Mw",U"लड्डू");
     expect("jkmwr",U"राऊत");
     expect("jkmr",U"राउत");
@@ -186,3 +201,4 @@ int main() {
     std::cout << checks << " checks, " << failed << " failures\n";
     return failed?1:0;
 }
+

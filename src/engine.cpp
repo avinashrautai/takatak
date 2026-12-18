@@ -91,7 +91,12 @@ Update Engine::feed(char key) {
             remember(); state_.base += U"्ड"; return finish();
         }
         if (!(state_.dead() && state_.vowel.empty() && state_.marks.empty()) && !(state_.base.empty() && state_.vowel.empty() && state_.marks.empty())) flush(out.committed);
-        remember(); state_.base += value; state_.independent = false; return finish();
+        remember();
+        // Explicit ra + halant + ya/ha produces Marathi eyelash ra.
+        // The traditional postfix Z continues to produce ordinary reph.
+        if ((key == ';' || key == 'g') && state_.last_key == '~' && state_.base == U"र्")
+            state_.base[0] = U'ऱ';
+        state_.base += value; state_.independent = false; return finish();
     }
     if (auto value = lookup(independent_map,key); !value.empty()) {
         flush(out.committed); remember(); state_.base = value; state_.independent = true; return finish();
@@ -205,3 +210,4 @@ std::string utf8(const std::u32string& input) {
     return out;
 }
 }
+
