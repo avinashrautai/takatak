@@ -1,4 +1,4 @@
-# Taktak — provisional keymap
+# Vishwa Marathi Typing Tool — keymap
 US ANSI physical key positions. Shift is a separate column. No AltGr required.
 
 | Physical key | Normal | Shift |

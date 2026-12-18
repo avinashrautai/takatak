@@ -1,6 +1,6 @@
 # Windows validation
 
-## Automated checks (required for each 0.2.1 test installer)
+## Automated checks (required for each release-candidate installer)
 
 GitHub Actions uses Windows Server 2022 x64. It builds both x86 and x64 DLLs, settings and test executables with MSVC and a Windows SDK.
 

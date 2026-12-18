@@ -1,4 +1,4 @@
-name: Taktak Windows IME
+name: Vishwa Windows IME
 on:
   push:
   workflow_dispatch:
@@ -25,19 +25,19 @@ jobs:
         shell: powershell
         run: |
           @"
-          Marathi Typewriter 0.2.1 unsigned diagnostic candidate
+          Vishwa Marathi Typing Tool 1.0.0 unsigned diagnostic candidate
           Commit: $env:GITHUB_SHA
           Engine, physical-key and COM export tests passed for x86/x64.
           Installed profile discovery/activation remains under investigation.
           This is not a production-ready release or a passed Windows 10 acceptance build.
-          Keep an existing English keyboard enabled. Taktak is a temporary name.
+          Keep an existing English keyboard enabled. Store name reservation and trademark clearance pending.
           "@ | Set-Content -Encoding utf8 'dist\TEST-STATUS.txt'
       - uses: actions/upload-artifact@v4
         with:
-          name: Marathi-IME-0.2.1-unsigned-test-candidate
+          name: Vishwa-1.0.0-unsigned-candidate
           path: |
-            dist/Taktak-0.2.1-Test-Setup-x64.exe
-            dist/Taktak-0.2.1-Source.zip
+            dist/Vishwa-1.0.0-RC-Setup-x64.exe
+            dist/Vishwa-1.0.0-RC-Source.zip
             dist/SHA256SUMS.txt
             dist/TEST-STATUS.txt
           if-no-files-found: error
@@ -48,7 +48,7 @@ jobs:
         shell: powershell
         run: |
           @"
-          Marathi Typewriter 0.2.1 test build
+          Vishwa Marathi Typing Tool 1.0.0 RC
           Commit: $env:GITHUB_SHA
           Runner: Windows Server 2022 x64 (not a Windows 10 user acceptance test)
           Passed: x86 and x64 engine, physical keys and COM smoke tests.
@@ -58,10 +58,10 @@ jobs:
           "@ | Set-Content -Encoding utf8 'dist\VALIDATION.txt'
       - uses: actions/upload-artifact@v4
         with:
-          name: Taktak-Windows-x64-Setup
+          name: Vishwa-Windows-x64-Setup
           path: |
-            dist/Taktak-0.2.1-Test-Setup-x64.exe
-            dist/Taktak-0.2.1-Source.zip
+            dist/Vishwa-1.0.0-RC-Setup-x64.exe
+            dist/Vishwa-1.0.0-RC-Source.zip
             dist/SHA256SUMS.txt
             dist/VALIDATION.txt
           if-no-files-found: error
@@ -83,7 +83,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Taktak-Windows-x64-Setup
+          name: Vishwa-Windows-x64-Setup
           path: release
       - name: Verify installer checksum and publish prerelease
         env:
@@ -94,10 +94,10 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum -c SHA256SUMS.txt
-          tag="v0.2.1-test.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          tag="v1.0.0-rc.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" \
-            Taktak-0.2.1-Test-Setup-x64.exe Taktak-0.2.1-Source.zip SHA256SUMS.txt VALIDATION.txt \
+            Vishwa-1.0.0-RC-Setup-x64.exe Vishwa-1.0.0-RC-Source.zip SHA256SUMS.txt VALIDATION.txt \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "Marathi Typewriter 0.2.1 - test build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
-            --notes "Unsigned test installer including x86/x64 native TSF DLLs. Automated installation, real TSF document typing, reinstallation and clean uninstallation passed on Windows Server 2022. Windows 10 real-app acceptance and signing remain pending. Taktak is a temporary working name. See VALIDATION.txt and SHA256SUMS.txt; matching source is included."
+            --title "Vishwa Marathi Typing Tool 1.0.0 - candidate ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --notes "Unsigned test installer including x86/x64 native TSF DLLs. Automated installation, real TSF document typing, reinstallation and clean uninstallation passed on Windows Server 2022. Windows 10 real-app acceptance and signing remain pending. Store name reservation and trademark clearance pending. See VALIDATION.txt and SHA256SUMS.txt; matching source is included."

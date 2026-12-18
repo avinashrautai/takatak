@@ -6,7 +6,7 @@ namespace {
 using namespace taktak::win;
 constexpr int native_id=101,western_id=102,enable_id=103,close_id=104,layout_id=105;
 HWND native_radio=nullptr,western_radio=nullptr;
-void status(HWND hwnd,const wchar_t* text,UINT type=MB_ICONINFORMATION){MessageBoxW(hwnd,text,L"Taktak - Settings",MB_OK|type);}
+void status(HWND hwnd,const wchar_t* text,UINT type=MB_ICONINFORMATION){MessageBoxW(hwnd,text,L"Vishwa - Settings",MB_OK|type);}
 void font(HWND control){SendMessageW(control,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);}
 HWND child(HWND parent,const wchar_t* type,const wchar_t* text,DWORD style,int x,int y,int w,int h,int id=0){
     auto handle=CreateWindowExW(0,type,text,WS_CHILD|WS_VISIBLE|style,x,y,w,h,parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(handle)font(handle);return handle;
@@ -15,7 +15,7 @@ DWORD current_digits(){DWORD d=0,n=sizeof(d);RegGetValueW(HKEY_CURRENT_USER,kSet
 void save(HWND hwnd,DWORD d){HKEY key=nullptr;LONG rc=RegCreateKeyExW(HKEY_CURRENT_USER,kSettings,0,nullptr,0,KEY_SET_VALUE,nullptr,&key,nullptr);
     if(rc==ERROR_SUCCESS){rc=RegSetValueExW(key,L"WesternDigits",0,REG_DWORD,reinterpret_cast<const BYTE*>(&d),sizeof(d));RegCloseKey(key);}
     if(rc!=ERROR_SUCCESS){status(hwnd,L"Could not save the numeral preference.",MB_ICONERROR);CheckRadioButton(hwnd,native_id,western_id,current_digits()?western_id:native_id);return;}
-    status(hwnd,L"Saved. Switch to another keyboard and back to Taktak in the target app to reload the setting.");}
+    status(hwnd,L"Saved. Switch to another keyboard and back to Vishwa in the target app to reload the setting.");}
 HRESULT install_for_user(bool enable){
     // RegisterProfile is machine registration; InstallLayoutOrTip separately
     // adds the profile to this user's input list. Do not replace other inputs
@@ -41,10 +41,10 @@ HRESULT check_profile(){ComPtr<ITfInputProcessorProfiles> profiles;HRESULT hr=Co
 }
 void enable(HWND hwnd){HRESULT hr=enable_profile();
     if(SUCCEEDED(hr))status(hwnd,L"Profile enabled for this user. Add Marathi (India) in Windows Language settings if needed, then use Win + Space.");
-    else{wchar_t msg[200]{};swprintf_s(msg,200,L"Could not enable Taktak (HRESULT 0x%08lX). Check that both DLLs were installed and registered.",static_cast<unsigned long>(hr));status(hwnd,msg,MB_ICONERROR);}}
+    else{wchar_t msg[200]{};swprintf_s(msg,200,L"Could not enable Vishwa (HRESULT 0x%08lX). Check that both DLLs were installed and registered.",static_cast<unsigned long>(hr));status(hwnd,msg,MB_ICONERROR);}}
 LRESULT CALLBACK proc(HWND hwnd,UINT message,WPARAM w,LPARAM l){switch(message){
 case WM_CREATE:
-    child(hwnd,L"STATIC",L"Marathi Typewriter - Test build 0.2.1",0,18,17,440,25);
+    child(hwnd,L"STATIC",L"Vishwa Marathi Typing Tool - 1.0 RC",0,18,17,440,25);
     child(hwnd,L"STATIC",L"Numerals",0,18,58,150,20);
     native_radio=child(hwnd,L"BUTTON",L"Marathi (\u0967\u0968\u0969\u096A\u096B) - default",BS_AUTORADIOBUTTON|WS_GROUP|WS_TABSTOP,18,84,400,26,native_id);
     western_radio=child(hwnd,L"BUTTON",L"Western (12345)",BS_AUTORADIOBUTTON|WS_TABSTOP,18,114,400,26,western_id);
@@ -67,6 +67,6 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR command,int show){HRESUL
         hr=_wcsicmp(command,L"/enable-profile")==0?enable_profile():_wcsicmp(command,L"/disable-profile")==0?install_for_user(false):check_profile();CoUninitialize();return hr==S_OK?0:1;
     }
     WNDCLASSW cls{};cls.hInstance=instance;cls.lpfnWndProc=proc;cls.lpszClassName=L"TaktakSettingsWindow";cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);if(!RegisterClassW(&cls)){CoUninitialize();return 1;}
-    HWND hwnd=CreateWindowExW(0,cls.lpszClassName,L"Marathi Typewriter - Settings",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,490,365,nullptr,nullptr,instance,nullptr);
+    HWND hwnd=CreateWindowExW(0,cls.lpszClassName,L"Vishwa Marathi Typing Tool - Settings",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,490,365,nullptr,nullptr,instance,nullptr);
     if(!hwnd){CoUninitialize();return 1;}ShowWindow(hwnd,show);MSG msg{};BOOL rc=0;while((rc=GetMessageW(&msg,nullptr,0,0))>0){if(!IsDialogMessageW(hwnd,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}}
     CoUninitialize();return rc<0?1:static_cast<int>(msg.wParam);}

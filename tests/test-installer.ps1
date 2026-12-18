@@ -7,7 +7,7 @@ if (!$AllowMachineChanges -or $env:CI -ne 'true') {
 $appKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{36C48572-8DA5-44D2-8AEF-AFA29A1C3E88}_is1'
 if (Test-Path "HKLM:\$appKey") { throw 'An existing installation was found; refusing to replace it.' }
 $testRoot = Join-Path $env:ProgramFiles 'Taktak-CI-Validation'
-$setup = (Resolve-Path 'dist\Taktak-0.2.1-Test-Setup-x64.exe').Path
+$setup = (Resolve-Path 'dist\Vishwa-1.0.0-RC-Setup-x64.exe').Path
 $uninstall = Join-Path $testRoot 'unins000.exe'
 $clsid = '{8A7D47A5-E313-45D4-A3C8-6F1A59B6C720}'
 Write-Host "CI desktop session: $((Get-Process -Id $PID).SessionId)"
@@ -66,6 +66,16 @@ try {
     foreach ($attempt in 1..2) {
         Run-Checked $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$testRoot`"", "/LOG=`"$PWD\dist\install-$attempt.log`"")
         Check-ComRegistry $true
+        $metadata = Get-ItemProperty "HKLM:\$appKey"
+        if ($metadata.DisplayName -ne 'Vishwa Marathi Typing Tool' -or $metadata.DisplayVersion -ne '1.0.0 RC') {
+            throw 'Incorrect installer product name or candidate version.'
+        }
+        foreach ($archDir in @('x86','x64')) {
+            $ver = (Get-Item (Join-Path $testRoot "$archDir\TaktakTIP.dll")).VersionInfo
+            if ($ver.ProductName -ne 'Vishwa Marathi Typing Tool' -or $ver.FileVersion -ne '1.0.0.0') {
+                throw "Incorrect DLL product metadata for $archDir"
+            }
+        }
         Write-Host "Installed attempt $attempt; verifying current-user profile and both application architectures."
         $settings = Join-Path $testRoot 'TaktakSettings.exe'
         Run-Checked $settings @('/enable-profile')
@@ -82,7 +92,7 @@ try {
             }
         }
         if ($failures.Count) { throw ($failures -join "`n") }
-        foreach ($file in @('docs\Keyboard-Layout.html','docs\LGPL-2.1.txt','source\Taktak-0.2.1-Source.zip')) {
+        foreach ($file in @('docs\Keyboard-Layout.html','docs\LGPL-2.1.txt','source\Vishwa-1.0.0-RC-Source.zip')) {
             if (!(Test-Path (Join-Path $testRoot $file))) { throw "Installed file missing: $file" }
         }
     }

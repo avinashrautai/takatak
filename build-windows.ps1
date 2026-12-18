@@ -18,14 +18,14 @@ $iscc = if ($command) { $command.Source } else { Join-Path ${env:ProgramFiles(x8
 if (!(Test-Path -LiteralPath $iscc)) { throw 'Inno Setup 6.3+ not found; install it or use -NoInstaller.' }
 New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
 if (Test-Path '.git') {
-    Invoke-Checked 'git' @('archive','--format=zip','--output=dist/Taktak-0.2.1-Source.zip','HEAD')
+    Invoke-Checked 'git' @('archive','--format=zip','--output=dist/Vishwa-1.0.0-RC-Source.zip','HEAD')
 } else {
-    Compress-Archive -Path @('src','windows','tests','docs','installer','CMakeLists.txt','build-windows.ps1','README.md') -DestinationPath 'dist\Taktak-0.2.1-Source.zip' -Force
+    Compress-Archive -Path @('src','windows','tests','docs','installer','CMakeLists.txt','build-windows.ps1','README.md') -DestinationPath 'dist\Vishwa-1.0.0-RC-Source.zip' -Force
 }
 Invoke-Checked $iscc @('installer\Taktak.iss')
-$setup = 'dist\Taktak-0.2.1-Test-Setup-x64.exe'
+$setup = 'dist\Vishwa-1.0.0-RC-Setup-x64.exe'
 if (!(Test-Path -LiteralPath $setup)) { throw 'Expected installer not generated.' }
-$hashes = foreach ($file in @($setup, 'dist\Taktak-0.2.1-Source.zip')) {
+$hashes = foreach ($file in @($setup, 'dist\Vishwa-1.0.0-RC-Source.zip')) {
     $hash = Get-FileHash -Algorithm SHA256 $file
     "$($hash.Hash.ToLower())  $([IO.Path]::GetFileName($file))"
 }
