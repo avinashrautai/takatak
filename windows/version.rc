@@ -19,7 +19,7 @@ BEGIN
    VALUE "InternalName", "TaktakTIP\0"
    VALUE "OriginalFilename", "TaktakTIP.dll\0"
    VALUE "ProductName", "Vishwa Marathi Typing Tool\0"
-   VALUE "ProductVersion", "1.0.0 RC\0"
+   VALUE "ProductVersion", "1.0.0.0\0"
   END
  END
  BLOCK "VarFileInfo"

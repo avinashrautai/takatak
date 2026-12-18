@@ -27,3 +27,7 @@ Use Visual Studio 2022 C++ tools, a Windows SDK, CMake and Inno Setup 6.3+. Run 
 On disposable Windows CI, `tests/test-installer.ps1 -AllowMachineChanges` checks fresh install, reinstall, both registry views, per-user profile enablement, registered COM activation, installed native typing through real Windows TSF document/range/edit-session objects, and clean uninstall. It refuses to overwrite an existing installation. It does not automate Notepad, Word, Chrome or the user's laptop.
 
 The installer includes its matching source ZIP and third-party license notices. See docs/WINDOWS-TESTS.md for remaining acceptance tests and docs/THIRD-PARTY.md for attribution. Password/secure/console and modern application compatibility are not established by CI; unvalidated capability categories are not advertised.
+
+## Code signing policy and privacy
+
+[Code signing policy (proposed, pending enrollment)](docs/CODE-SIGNING-POLICY.md) · [Privacy policy](docs/PRIVACY.md) · [SignPath application and integration checklist](docs/signpath/APPLICATION.md).

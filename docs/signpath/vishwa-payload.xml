@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="tip-x86.dll" product-name="Vishwa Marathi Typing Tool" product-version="1.0.0.0">
+      <authenticode-sign/>
+    </pe-file>
+    <pe-file path="tip-x64.dll" product-name="Vishwa Marathi Typing Tool" product-version="1.0.0.0">
+      <authenticode-sign/>
+    </pe-file>
+    <pe-file path="settings.exe" product-name="Vishwa Marathi Typing Tool" product-version="1.0.0.0">
+      <authenticode-sign/>
+    </pe-file>
+    <pe-file path="uninstaller.exe" product-name="Vishwa Marathi Typing Tool" product-version="1.0.0.0">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

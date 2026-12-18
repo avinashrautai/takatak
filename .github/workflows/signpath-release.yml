@@ -1,0 +1,107 @@
+name: Vishwa SignPath release preparation
+on:
+  push:
+    branches: ['release/0.3.0-candidate']
+    paths: ['scripts/signpath-build.ps1', 'installer/Taktak.iss', 'windows/**', 'CMakeLists.txt', '.github/workflows/signpath-release.yml']
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: 'Submit two signing requests (requires SignPath approval and configured secret)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure Inno Setup
+        shell: powershell
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --version=6.4.3 --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed.' }
+          }
+      - name: Prepare unsigned PE payload and uninstaller seed
+        shell: powershell
+        run: .\scripts\signpath-build.ps1 -Stage Prepare
+      - name: Upload unsigned payload
+        id: payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: signpath-vishwa-payload
+          path: dist/signpath-payload/*
+          if-no-files-found: error
+      - name: Confirm approved signing configuration
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
+        shell: powershell
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          THUMBPRINT: ${{ vars.SIGNPATH_CERT_THUMBPRINT }}
+        run: |
+          if (!$env:SIGNPATH_API_TOKEN -or !$env:ORGANIZATION -or !$env:PROJECT -or !$env:POLICY -or $env:THUMBPRINT -notmatch '^[A-Fa-f0-9]{40}$') {
+            throw 'SignPath approval, token, certificate thumbprint and project parameters must be configured first.'
+          }
+      - name: Sign both TSF DLLs, Settings and uninstaller
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: vishwa-payload
+          github-artifact-id: ${{ steps.payload.outputs.artifact-id }}
+          output-artifact-directory: dist/signpath-payload-signed
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 4800
+      - name: Build installer around verified signed PE files
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
+        shell: powershell
+        env:
+          EXPECTED_THUMBPRINT: ${{ vars.SIGNPATH_CERT_THUMBPRINT }}
+        run: .\scripts\signpath-build.ps1 -Stage Package -ExpectedThumbprint $env:EXPECTED_THUMBPRINT
+      - name: Upload setup for outer signature
+        id: setup
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
+        uses: actions/upload-artifact@v4
+        with:
+          name: signpath-vishwa-setup-to-sign
+          path: dist/Vishwa-1.0.0-RC-Setup-ToSign-x64.exe
+          if-no-files-found: error
+      - name: Sign setup
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: vishwa-setup
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          output-artifact-directory: dist/signpath-setup-signed
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 4800
+      - name: Verify signed installer and installed PE files
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
+        shell: powershell
+        env:
+          EXPECTED_THUMBPRINT: ${{ vars.SIGNPATH_CERT_THUMBPRINT }}
+        run: .\scripts\signpath-build.ps1 -Stage Verify -ExpectedThumbprint $env:EXPECTED_THUMBPRINT
+      - name: Upload verified signed candidate (no automatic public release)
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vishwa-Signed-Candidate
+          path: |
+            dist/Vishwa-1.0.0-RC-Signed-Setup-x64.exe
+            dist/Vishwa-1.0.0-RC-Source.zip
+            dist/SHA256SUMS-SIGNED.txt
+          if-no-files-found: error

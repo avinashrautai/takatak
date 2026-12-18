@@ -5,6 +5,11 @@ AppName=Vishwa Marathi Typing Tool
 AppVersion=1.0.0 RC
 AppVerName=Vishwa Marathi Typing Tool 1.0.0 RC
 AppPublisher=Avinash Raut
+VersionInfoVersion=1.0.0.0
+VersionInfoProductVersion=1.0.0.0
+VersionInfoProductTextVersion=1.0.0.0
+VersionInfoProductName=Vishwa Marathi Typing Tool
+VersionInfoCompany=Avinash Raut
 DefaultDirName={autopf}\Taktak
 DefaultGroupName=Vishwa
 DisableProgramGroupPage=yes
@@ -17,7 +22,11 @@ OutputDir=..\dist
 #ifdef RequireSigning
 OutputBaseFilename=Vishwa-1.0.0-RC-Signed-Setup-x64
 #else
+#ifdef SignPathPackage
+OutputBaseFilename=Vishwa-1.0.0-RC-Setup-ToSign-x64
+#else
 OutputBaseFilename=Vishwa-1.0.0-RC-Setup-x64
+#endif
 #endif
 Compression=lzma2
 SolidCompression=yes
@@ -25,6 +34,10 @@ WizardStyle=modern
 #ifdef RequireSigning
 SignTool=release
 SignedUninstaller=yes
+#endif
+#ifdef SignPathPackage
+SignedUninstaller=yes
+SignedUninstallerDir=..\dist\signpath-uninstaller
 #endif
 UninstallDisplayName=Vishwa Marathi Typing Tool
 UninstallDisplayIcon={app}\TaktakSettings.exe
@@ -39,6 +52,8 @@ Source: "..\docs\WINDOWS-TESTS.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\THIRD-PARTY.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\LGPL-2.1.txt"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "..\docs\PRIVACY.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "..\docs\CODE-SIGNING-POLICY.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\Keyboard-Layout.html"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\dist\Vishwa-1.0.0-RC-Source.zip"; DestDir: "{app}\source"; Flags: ignoreversion
 [Icons]
