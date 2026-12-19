@@ -19,10 +19,21 @@ jobs:
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
           if errorlevel 1 exit /b 1
           powershell -NoProfile -File editor\pack.ps1
+      - name: Verify the native editor starts
+        shell: powershell
+        run: |
+          $process = Start-Process .\editor-dist\package\VishwaEditor.exe -PassThru
+          try {
+            if (!$process.WaitForInputIdle(10000)) { throw 'Editor did not start its message loop.' }
+            $process.Refresh()
+            if ($process.HasExited -or !$process.MainWindowHandle) { throw 'Editor window did not open.' }
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Vishwa-Marathi-Editor-x64
           path: |
             editor-dist/*.msix
-            editor-dist/package/
+            editor-dist/*.zip
           if-no-files-found: error
