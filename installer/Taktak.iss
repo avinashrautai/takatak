@@ -36,10 +36,11 @@ OutputBaseFilename=Vishwa-1.0.0-RC-Setup-x64
 #endif
 Compression=lzma2
 SolidCompression=yes
-WizardStyle=modern
-WizardSizePercent=120,120
-WizardImageFile=brand\welcome.bmp
-WizardSmallImageFile=brand\small.bmp
+WizardStyle=modern dynamic windows11 hidebevels includetitlebar
+WizardSizePercent=115,115
+WizardResizable=no
+WizardImageFile=brand\app-mark.png
+WizardSmallImageFile=brand\app-mark.png
 SetupIconFile=..\windows\taktak.ico
 #ifdef RequireSigning
 SignTool=release
@@ -78,18 +79,43 @@ Filename: "{app}\TaktakSettings.exe"; Parameters: "/enable-profile"; Flags: runh
 Filename: "{app}\TaktakSettings.exe"; Parameters: "/disable-profile"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "DisableCurrentUserProfile"
 
 [Code]
+var
+  OriginalNextLeft, OriginalNextWidth: Integer;
+
 procedure InitializeWizard();
+var
+  W, IconSize: Integer;
 begin
+  if WizardSilent then Exit;
+  OriginalNextLeft := WizardForm.NextButton.Left;
+  OriginalNextWidth := WizardForm.NextButton.Width;
+  W := WizardForm.WelcomePage.ClientWidth;
+  IconSize := ScaleX(96);
+  WizardForm.WizardBitmapImage.SetBounds((W - IconSize) div 2, ScaleY(20), IconSize, IconSize);
+  WizardForm.WizardBitmapImage.Stretch := True;
+  WizardForm.WelcomeLabel1.AutoSize := False;
+  WizardForm.WelcomeLabel1.Alignment := taCenter;
+  WizardForm.WelcomeLabel1.Font.Size := 29;
+  WizardForm.WelcomeLabel1.SetBounds(ScaleX(20), ScaleY(126), W - ScaleX(40), ScaleY(44));
   WizardForm.WelcomeLabel1.Caption := 'Vishwa';
-  WizardForm.WelcomeLabel1.Font.Size := 25;
-  WizardForm.WelcomeLabel2.Caption := 'Marathi Typing Tool' + #13#10 + 'मराठी टायपिंग टूल' + #13#10 + #13#10 +
-    'Version 1.0.0 RC  •  Windows 10 and later (64-bit)' + #13#10 + #13#10 +
-    'Offline Unicode Marathi typing.' + #13#10 + #13#10 +
-    'Click Install to install or update Vishwa.';
+  WizardForm.WelcomeLabel2.AutoSize := False;
+  WizardForm.WelcomeLabel2.WordWrap := True;
+  WizardForm.WelcomeLabel2.Alignment := taCenter;
+  WizardForm.WelcomeLabel2.Font.Size := 11;
+  WizardForm.WelcomeLabel2.SetBounds(ScaleX(20), ScaleY(176), W - ScaleX(40), ScaleY(94));
+  WizardForm.WelcomeLabel2.Caption := 'मराठी टायपिंग टूल' + #13#10 + 'Native, offline Unicode typing' + #13#10 + #13#10 +
+    '1.0.0 RC  •  Windows 10 / 11 (64-bit)';
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if CurPageID = wpWelcome then
+  if WizardSilent then Exit;
+  if CurPageID = wpWelcome then begin
+    WizardForm.NextButton.Width := ScaleX(152);
+    WizardForm.NextButton.Left := WizardForm.CancelButton.Left - ScaleX(8) - WizardForm.NextButton.Width;
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+  end else begin
+    WizardForm.NextButton.Width := OriginalNextWidth;
+    WizardForm.NextButton.Left := OriginalNextLeft;
+  end;
 end;

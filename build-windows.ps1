@@ -1,4 +1,4 @@
-# Windows x64, VS2022 C++, Windows SDK, CMake and Inno Setup 6.3+.
+# Windows x64, VS2022 C++, Windows SDK, CMake and Inno Setup 6.7.1+.
 param(
     [switch]$NoInstaller,
     [switch]$RequireSigning,
@@ -40,7 +40,7 @@ foreach ($arch in @('x64','Win32')) {
 if ($NoInstaller) { Write-Host 'Both DLLs built and Windows tests completed. Packaging skipped.'; exit 0 }
 $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
 $iscc = if ($command) { $command.Source } else { Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe' }
-if (!(Test-Path -LiteralPath $iscc)) { throw 'Inno Setup 6.3+ not found; install it or use -NoInstaller.' }
+if (!(Test-Path -LiteralPath $iscc)) { throw 'Inno Setup 6.7.1+ not found; install it or use -NoInstaller.' }
 New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
 if (Test-Path '.git') {
     Invoke-Checked 'git' @('archive','--format=zip','--output=dist/Vishwa-1.0.0-RC-Source.zip','HEAD')
