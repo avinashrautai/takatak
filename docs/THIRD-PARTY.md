@@ -6,4 +6,4 @@ The original composition and Windows adapter code was implemented separately rat
 
 Reference: https://github.com/mike-fabian/m17n-db/blob/REL-1-8-13/MIM/mr-krutidev.mim
 Windows APIs: https://learn.microsoft.com/en-us/windows/win32/tsf/text-services-framework
-Inno Setup is a build-time tool, not bundled source. Profile icon is a provisional original geometric placeholder.
+Inno Setup is a build-time tool, not bundled source. Vishwa profile icon and installer artwork are original project artwork, licensed under LGPL-2.1-or-later.

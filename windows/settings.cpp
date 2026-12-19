@@ -51,13 +51,13 @@ case WM_CREATE:
     CheckRadioButton(hwnd,native_id,western_id,current_digits()?western_id:native_id);
     child(hwnd,L"STATIC",L"In Marathi: Caps Lock ON uses the Shift layer.\r\nUse Win + Space to switch between Marathi and English.",0,18,155,440,50);
     child(hwnd,L"BUTTON",L"Enable Marathi profile for me",BS_PUSHBUTTON|WS_TABSTOP,18,218,235,32,enable_id);
-    child(hwnd,L"BUTTON",L"Keyboard layout",BS_PUSHBUTTON|WS_TABSTOP,18,264,235,32,layout_id);
+    child(hwnd,L"BUTTON",L"Typing guide and fonts",BS_PUSHBUTTON|WS_TABSTOP,18,264,235,32,layout_id);
     child(hwnd,L"BUTTON",L"Close",BS_PUSHBUTTON|WS_TABSTOP,355,264,90,32,close_id);
     return 0;
 case WM_COMMAND:if(HIWORD(w)==BN_CLICKED){switch(LOWORD(w)){case native_id:save(hwnd,0);return 0;case western_id:save(hwnd,1);return 0;case enable_id:enable(hwnd);return 0;
 case layout_id:{wchar_t path[32768]{};DWORD n=GetModuleFileNameW(nullptr,path,32768);if(!n||n>=32768)return 0;
     std::wstring file(path,n);auto split=file.find_last_of(L"\\/");if(split==std::wstring::npos)return 0;file.resize(split+1);file+=L"docs\\Keyboard-Layout.html";
-    if(reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd,L"open",file.c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32)status(hwnd,L"Could not open the keyboard layout. Find Keyboard-Layout.html in the installed docs folder.",MB_ICONERROR);return 0;}
+    if(reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd,L"open",file.c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32)status(hwnd,L"Could not open the typing guide. Find Keyboard-Layout.html in the installed docs folder.",MB_ICONERROR);return 0;}
 case close_id:DestroyWindow(hwnd);return 0;}}break;
 case WM_DESTROY:PostQuitMessage(0);return 0;default:break;}
 return DefWindowProcW(hwnd,message,w,l);}
