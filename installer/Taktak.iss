@@ -82,10 +82,10 @@ procedure InitializeWizard();
 begin
   WizardForm.WelcomeLabel1.Caption := 'Vishwa';
   WizardForm.WelcomeLabel1.Font.Size := 25;
-  WizardForm.WelcomeLabel2.Caption := 'Marathi Typing Tool' + #13#10 + 'मराठी टायपिंग टूल' +
-    #13#10 + #13#10 + 'Version 1.0.0 RC  •  Windows 10 and later (64-bit)' +
-    #13#10 + #13#10 + 'Offline Unicode Marathi typing.' +
-    #13#10 + #13#10 + 'Click Install to install or update Vishwa.';
+  WizardForm.WelcomeLabel2.Caption := 'Marathi Typing Tool' + #13#10 + 'मराठी टायपिंग टूल' + #13#10 + #13#10 +
+    'Version 1.0.0 RC  •  Windows 10 and later (64-bit)' + #13#10 + #13#10 +
+    'Offline Unicode Marathi typing.' + #13#10 + #13#10 +
+    'Click Install to install or update Vishwa.';
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
